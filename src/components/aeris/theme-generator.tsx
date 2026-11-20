@@ -13,6 +13,8 @@ const fields = [
 const defaults = fields.map(({ color }) => color);
 
 export function AerisThemeGenerator() {
+  const [buttonTheme, setButtonTheme] = useState<"glass" | "flat">("glass");
+  const [appliedButtonTheme, setAppliedButtonTheme] = useState(buttonTheme);
   const [colors, setColors] = useState(defaults);
   const [applied, setApplied] = useState(defaults);
   const palette = applied.map((color, index) => fields[index].id !== "accent" && color === defaults[index] ? "" : color).join(",");
@@ -20,6 +22,8 @@ export function AerisThemeGenerator() {
   function restore() {
     setColors(defaults);
     setApplied(defaults);
+    setButtonTheme("glass");
+    setAppliedButtonTheme("glass");
   }
 
   return (
@@ -29,6 +33,7 @@ export function AerisThemeGenerator() {
         onSubmit={(event) => {
           event.preventDefault();
           setApplied(colors);
+          setAppliedButtonTheme(buttonTheme);
         }}
       >
         {fields.map(({ id, label, description }, index) => (
@@ -52,6 +57,14 @@ export function AerisThemeGenerator() {
             </div>
           </div>
         ))}
+        <label className="flex items-center gap-3">
+          按钮外观
+          <select value={buttonTheme} onChange={(event) => setButtonTheme(event.currentTarget.value === "flat" ? "flat" : "glass")}
+            className="rounded-md border bg-fd-background px-2 py-1 text-sm">
+            <option value="glass">玻璃</option>
+            <option value="flat">扁平</option>
+          </select>
+        </label>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="rounded-md bg-fd-primary px-3 py-2 text-sm text-fd-primary-foreground">
             应用配色
@@ -62,7 +75,7 @@ export function AerisThemeGenerator() {
         </div>
       </form>
       <h2>设备预览</h2>
-      <AerisPreview component="theme" title="Aeris 主题预览" palette={palette} />
+      <AerisPreview component="theme" title="Aeris 主题预览" palette={palette} buttonTheme={appliedButtonTheme} />
     </>
   );
 }

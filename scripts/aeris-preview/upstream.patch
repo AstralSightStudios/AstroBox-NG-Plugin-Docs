@@ -1,0 +1,407 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,5 +1,6 @@
+ #![cfg(target_os = "emscripten")]
+ 
++mod docs;
+ mod layout;
+ 
+ use std::cell::RefCell;
+@@ -11,13 +12,12 @@
+         lv::{self, Obj},
+         numeric_wheel::{Column, NumericWheel, NumericWheelStyle},
+         page,
+-        progress_ring::{CircularProgressIndicator, ProgressRingOptions, ProgressRingStyle},
++        progress_ring::{CircularProgressIndicator, ProgressRingOptions, ProgressRingStyle, INDICATOR_SIZE},
+         text_block::{self, TextBlockOptions, TextBlockStyle},
+     },
+     gallery_set_crop_height,
+-    geometry::{Rect, Viewport},
+-    header::HEADER_HEIGHT,
+-    lvx_event_add, lvx_event_get_user_data, lvx_object_align, lvx_object_scroll_y,
++    geometry::{Rect, ScreenShape, Viewport},
++    lvx_event_add, lvx_event_get_user_data, lvx_object_scroll_y,
+     progress_ring::STEPS,
+     theme,
+ };
+@@ -26,7 +26,7 @@
+     static HEADER: RefCell<Option<HeaderBar>> = const { RefCell::new(None) };
+     static CONFIRMATION: RefCell<Option<(Obj, overlay::Style, overlay::Options<'static>)>> = const { RefCell::new(None) };
+     static WHEEL: RefCell<Option<Box<dyn Fn(Obj)>>> = const { RefCell::new(None) };
+-    static DIALOG: RefCell<Option<dialog::Layers>> = const { RefCell::new(None) };
++    static DIALOG: RefCell<Option<(Obj, dialog::Layers)>> = const { RefCell::new(None) };
+ }
+ 
+ #[unsafe(no_mangle)]
+@@ -56,6 +56,7 @@
+         "header-button" => HeaderStyle::HeaderButton,
+         "footer-button" => HeaderStyle::FooterButton,
+         "top" => HeaderStyle::Top,
++        "navigation" => HeaderStyle::Navigation,
+         "large-title" => match large_title_layout {
+             Some("left") => HeaderStyle::Left,
+             Some("right") => HeaderStyle::Right,
+@@ -63,9 +64,9 @@
+         },
+         _ => return None,
+     };
+-    let large_title = variant == "large-title";
++    let large_title = matches!(variant, "large-title" | "navigation");
+     let footer = style == HeaderStyle::Bottom;
+-    let bounds = viewport.content();
++    let bounds = viewport.vertical_content();
+     let scroll = unsafe { page::scroll_in(root, bounds) };
+     if scroll.is_null() {
+         return None;
+@@ -85,12 +86,12 @@
+         )
+     }?;
+ 
+-    let top_inset = if footer { 8 } else { HEADER_HEIGHT };
+-    if let Some(area) = header.large_title_area() {
+-        // The full-screen scroll viewport sits behind the fixed bar's gradient.
+-        unsafe { lvx_object_align(area, 1, 0, top_inset) };
+-    }
+-    let mut y = top_inset + header.content_top();
++    if footer {
++        page::scroll_bars(scroll, None, Some(&header));
++    } else {
++        page::scroll_bars(scroll, Some(&header), None);
++    }
++    let mut y = 8 + header.content_top();
+     for (title, detail) in [
+         ("Notifications", "Allowed apps"),
+         ("Display", "Brightness"),
+@@ -113,10 +114,6 @@
+         }
+         y += 106;
+     }
+-    if footer {
+-        // Keep the final row clear of the footer when scrolled all the way down.
+-        unsafe { cards::container(scroll, 0, y, bounds.w, HEADER_HEIGHT) };
+-    }
+     if large_title {
+         HEADER.with_borrow_mut(|saved| *saved = Some(header));
+         unsafe { lvx_event_add(scroll, on_scroll, 12, scroll) };
+@@ -126,9 +123,16 @@
+ 
+ fn status_cards(
+     root: Obj,
++    viewport: Viewport,
+     style: cards::StatusCardStyle,
+     show_disclosure_indicator: bool,
+ ) -> Option<i32> {
++    let safe = viewport.content();
++    let rows_height = 3 * cards::STATUS_CARD_HEIGHT + 40;
++    let scrolls = rows_height > safe.h;
++    let parent = if scrolls { unsafe { page::scroll_in(root, safe) } } else { root };
++    if parent.is_null() { return None; }
++    let area = if scrolls { Rect::new(0, 0, safe.w, safe.h) } else { safe };
+     for (index, (kind, title, subtitle)) in [
+         (cards::StatusKind::Success, "All Set", "Ready to go"),
+         (cards::StatusKind::Warning, "Attention", "Check settings"),
+@@ -138,9 +142,9 @@
+     .enumerate()
+     {
+         let card = unsafe {
+-            cards::status_card_with_style(
+-                root,
+-                8 + index as i32 * (cards::STATUS_CARD_HEIGHT + 12),
++            cards::status_card_in(
++                parent,
++                Rect::new(area.x + 4, area.y + 8 + index as i32 * (cards::STATUS_CARD_HEIGHT + 12), area.w - 8, cards::STATUS_CARD_HEIGHT),
+                 title,
+                 subtitle,
+                 style,
+@@ -155,10 +159,10 @@
+             return None;
+         }
+     }
+-    Some(3 * cards::STATUS_CARD_HEIGHT + 40)
+-}
+-
+-fn rings(root: Obj, style: ProgressRingStyle, steps: u32, color: Option<u32>) -> Option<i32> {
++    Some(if scrolls { viewport.bounds().h } else { safe.y + rows_height })
++}
++
++fn rings(root: Obj, safe: Rect, style: ProgressRingStyle, steps: u32, color: Option<u32>) -> Option<i32> {
+     let is_determinate = style == ProgressRingStyle::Determinate;
+     for (i, show_background) in [true, false].into_iter().enumerate() {
+         for (column, progress) in (if is_determinate {
+@@ -170,15 +174,15 @@
+         .enumerate()
+         {
+             let x = if is_determinate {
+-                23 + column as i32 * 114
++                safe.x + (2 * column as i32 + 1) * safe.w / 6 - INDICATOR_SIZE / 2
+             } else {
+-                137
++                safe.center_x() - INDICATOR_SIZE / 2
+             };
+             let mut ring = unsafe {
+                 CircularProgressIndicator::new(
+                     root,
+                     x,
+-                    38 + i as i32 * 100,
++                    safe.y + 38 + i as i32 * 100,
+                     ProgressRingOptions {
+                         style,
+                         show_background,
+@@ -198,16 +202,16 @@
+                 } else {
+                     b"Track hidden\0"
+                 },
+-                0,
+-                4 + i as i32 * 100,
+-                336,
++                safe.x,
++                safe.y + 4 + i as i32 * 100,
++                safe.w,
+                 30,
+                 0xFFFFFF,
+                 lv::Font::Small24,
+             );
+         }
+     }
+-    Some(208)
++    Some(safe.y + 208)
+ }
+ 
+ extern "C" fn wheel_event(event: Obj) {
+@@ -218,7 +222,7 @@
+     });
+ }
+ 
+-fn wheel<const N: usize>(root: Obj, style: NumericWheelStyle) -> Option<i32> {
++fn wheel<const N: usize>(root: Obj, safe: Rect, style: NumericWheelStyle) -> Option<i32> {
+     let columns = [
+         Column {
+             min: 0,
+@@ -245,7 +249,7 @@
+     let wheel = unsafe {
+         NumericWheel::mount_with_styles(
+             root,
+-            Rect::new(4, 0, 328, 200),
++            Rect::new(safe.x + 4, safe.y, safe.w - 8, 200),
+             core::array::from_fn(|i| columns[i]),
+             [style; N],
+             0,
+@@ -254,7 +258,7 @@
+     }?;
+     WHEEL
+         .with_borrow_mut(|handle| *handle = Some(Box::new(move |event| wheel.handle_event(event))));
+-    Some(200)
++    Some(safe.y + 200)
+ }
+ 
+ extern "C" fn open_confirmation(_: Obj) {
+@@ -310,13 +314,34 @@
+ 
+ extern "C" fn close_dialog(_: Obj) {
+     DIALOG.with_borrow(|saved| {
+-        if let Some(layers) = *saved {
++        if let Some((_, layers)) = *saved {
+             dialog::close(layers);
+         }
+     });
+ }
+ 
++extern "C" fn open_dialog(_: Obj) {
++    DIALOG.with_borrow(|saved| {
++        if let Some((root, layers)) = *saved {
++            dialog::open(root, layers);
++        }
++    });
++}
++
+ fn confirm_dialog(root: Obj, viewport: Viewport, double: bool) -> Option<i32> {
++    let safe = viewport.content();
++    let style = page::ButtonStyle::Primary;
++    let height = style.height_in(viewport);
++    unsafe {
++        page::button_with_options(
++            root,
++            Rect::new(safe.x, safe.center_y() - height / 2, safe.w, height),
++            "Open dialog\0",
++            open_dialog,
++            0,
++            page::ButtonOptions { style, dimmed: false },
++        );
++    }
+     let layers = unsafe {
+         dialog::confirmation(
+             root,
+@@ -327,7 +352,7 @@
+             double.then_some("Cancel"),
+         )
+     }?;
+-    DIALOG.with_borrow_mut(|saved| *saved = Some(layers));
++    DIALOG.with_borrow_mut(|saved| *saved = Some((root, layers)));
+     dialog::open(root, layers);
+     Some(viewport.bounds().h)
+ }
+@@ -371,14 +396,18 @@
+         "adaptive-round-button" => "round-button:glass-primary:bottom",
+         _ => scene,
+     };
++    let params: Vec<_> = scene.split(':').collect();
++    let [component, variant, settings @ ..] = params.as_slice() else {
++        return false;
++    };
++    if *component == "theme" {
++        docs::apply_theme(variant, settings);
++    }
+     let root = unsafe { page::screen_in(parent, viewport) };
+     if root.is_null() {
+         return false;
+     }
+-    let params: Vec<_> = scene.split(':').collect();
+-    let [component, variant, settings @ ..] = params.as_slice() else {
+-        return false;
+-    };
++    let safe = viewport.content();
+     let height = match (*component, *variant) {
+         ("layout", "settings") => layout::settings(root, viewport),
+         ("layout", "empty") => layout::empty(root, viewport),
+@@ -389,10 +418,11 @@
+             } else {
+                 cards::StatusCardStyle::Simple
+             };
+-            status_cards(root, style, setting(settings, 0, true))
++            status_cards(root, viewport, style, setting(settings, 0, true))
+         }
+         ("progress-ring", variant @ ("determinate" | "indeterminate")) => rings(
+             root,
++            safe,
+             if variant == "determinate" {
+                 ProgressRingStyle::Determinate
+             } else {
+@@ -413,7 +443,7 @@
+             unsafe {
+                 text_block::create(
+                     root,
+-                    Rect::new(4, 4, 328, height),
++                    Rect::new(safe.x + 4, safe.y + 4, safe.w - 8, height),
+                     "Quick tip",
+                     "Swipe down to open Quick Settings.",
+                     TextBlockOptions {
+@@ -422,7 +452,7 @@
+                     },
+                 )
+             }
+-            .map(|_| height + 8)
++            .map(|_| safe.y + height + 8)
+         }
+         ("capsule-button", variant @ ("regular" | "secondary" | "primary")) => {
+             let style = match variant {
+@@ -447,7 +477,7 @@
+                     if settings.contains(&"normal") { page::ButtonTheme::Normal } else { page::ButtonTheme::Glass },
+                 )
+             };
+-            (!button.is_null()).then_some(viewport.bounds().h)
++            (!button.is_null()).then_some(safe.y + height + 4)
+         }
+         ("dialog", variant @ ("double" | "single")) => confirm_dialog(root, viewport, variant == "double"),
+         ("round-button", variant) => round_action(root, viewport, variant, settings),
+@@ -457,9 +487,10 @@
+             } else {
+                 lv::RoundButtonStyle::Neutral
+             };
+-            let button =
+-                unsafe { lv::round_button_with_style(root, 134, 6, assets::ICON_ADD, style) };
+-            (!button.root.is_null()).then_some(80)
++            let button = unsafe {
++                lv::round_button_with_style(root, safe.center_x() - 34, safe.y + 6, assets::ICON_ADD, style)
++            };
++            (!button.root.is_null()).then_some(safe.y + 80)
+         }
+         ("card", variant @ ("chevron" | "up-down" | "none")) => {
+             let indicator = match variant {
+@@ -468,9 +499,9 @@
+                 _ => cards::JumpIndicator::Chevron,
+             };
+             let (card, _) = unsafe {
+-                cards::jump_card_with_options(
++                cards::jump_card_in(
+                     root,
+-                    4,
++                    Rect::new(safe.x + 4, safe.y + 4, safe.w - 8, 98),
+                     "Settings",
+                     "Display",
+                     cards::JumpCardOptions {
+@@ -479,7 +510,7 @@
+                     },
+                 )
+             };
+-            (!card.is_null()).then_some(106)
++            (!card.is_null()).then_some(safe.y + 106)
+         }
+         ("numeric-wheel", variant @ ("number-only" | "with-unit")) => {
+             let style = if variant == "number-only" {
+@@ -488,9 +519,9 @@
+                 NumericWheelStyle::WithUnit
+             };
+             match setting(settings, 0, 2u32) {
+-                1 => wheel::<1>(root, style),
+-                3 => wheel::<3>(root, style),
+-                _ => wheel::<2>(root, style),
++                1 => wheel::<1>(root, safe, style),
++                3 if safe.w - 8 >= 216 => wheel::<3>(root, safe, style),
++                _ => wheel::<2>(root, safe, style),
+             }
+         }
+         ("confirmation-overlay", variant @ ("simple" | "complex" | "primary-soft" | "primary")) => {
+@@ -505,10 +536,13 @@
+                 settings,
+             )
+         }
+-        _ => None,
++        _ => docs::mount(root, viewport, component, settings),
+     };
+     if let Some(height) = height {
+-        unsafe { gallery_set_crop_height(height) };
++        let profile = aeris_ui::device::display_profile();
++        let screen_height = viewport.bounds().h;
++        let crop = if profile.shape == ScreenShape::Rectangle { height.min(screen_height) } else { screen_height };
++        unsafe { gallery_set_crop_height(crop) };
+         true
+     } else {
+         false
+--- a/src/layout.rs
++++ b/src/layout.rs
+@@ -20,7 +20,7 @@
+     Note,
+ }
+ 
+-struct Metrics;
++struct Metrics(Viewport);
+ const NOTE: &str = "选择一个配置来更新手表设置。更改只会应用到当前预览。";
+ 
+ impl Measure<Item> for Metrics {
+@@ -35,7 +35,7 @@
+         match item {
+             Item::Title => 40,
+             Item::Selection => 32,
+-            Item::Button(_, style) => style.height(),
++            Item::Button(_, style) => style.height_in(self.0),
+             Item::Note => {
+                 let columns = ((width - 36) / 26).max(1) as usize;
+                 68 + 34 * NOTE.chars().count().div_ceil(columns) as i32
+@@ -96,7 +96,7 @@
+ 
+     let mut scratch = [LayoutSlot::EMPTY; 16];
+     let local = Rect::new(0, 0, bounds.w, bounds.h);
+-    let plan = layout::compute(&content, local, &Metrics, &mut scratch).ok()?;
++    let plan = layout::compute(&content, local, &Metrics(viewport), &mut scratch).ok()?;
+     SELECTION.with(|label| label.set(core::ptr::null_mut()));
+     let mounted = unsafe {
+         renderer::mount(scroll, &plan, |parent, area, item| {
+@@ -169,7 +169,7 @@
+     let plan = layout::compute(
+         &container,
+         viewport.content(),
+-        &Metrics,
++        &Metrics(viewport),
+         &mut scratch,
+     )
+     .ok()?;

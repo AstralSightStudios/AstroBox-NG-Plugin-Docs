@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 const options: Record<string, { label: string; min: number; max: number; initial: number; select?: boolean; color?: string }> = {
   "confirmation-overlay": { label: "最后一段停留（秒，0 为关闭）", min: 0, max: 60, initial: 4 },
   "rolling-time": { label: "字号（px）", min: 16, max: 72, initial: 48 },
-  "progress-ring": { label: "每次步进", min: 1, max: 256, initial: 64, color: "#ff8400" },
+  "progress-ring": { label: "中间示例进度", min: 0, max: 256, initial: 128, color: "#0088ff" },
   "progress-bar": { label: "每次步进", min: 1, max: 256, initial: 64, color: "#0088ff" },
   "stepped-slider": { label: "轨道段数", min: 1, max: 10, initial: 3, select: true },
   "numeric-wheel": { label: "滚轮数量", min: 1, max: 3, initial: 2, select: true },
@@ -73,8 +73,9 @@ function SelectField({ label, value, onChange, items }: {
   );
 }
 
-export function PreviewOptions({ component, onChange }: {
+export function PreviewOptions({ component, maxWheelColumns, onChange }: {
   component: string;
+  maxWheelColumns: number;
   onChange: (value: number, color?: string, firstStage?: number, firstTap?: string) => void;
 }) {
   const option = options[component];
@@ -88,7 +89,8 @@ export function PreviewOptions({ component, onChange }: {
   const confirmation = component === "confirmation-overlay";
   if (!option) return null;
 
-  const items = option.select ? Array.from({ length: option.max - option.min + 1 }, (_, index) => {
+  const max = component === "numeric-wheel" ? maxWheelColumns : option.max;
+  const items = option.select ? Array.from({ length: max - option.min + 1 }, (_, index) => {
       const value = String(option.min + index);
       return { label: value, value };
     }) : [];
@@ -97,7 +99,7 @@ export function PreviewOptions({ component, onChange }: {
     <div className="space-y-3 border-b border-fd-border p-4">
       <div className={controlsClass}>
         {option.select ? (
-          <SelectField label={option.label} items={items} value={String(draft)} onChange={(value) => {
+          <SelectField label={option.label} items={items} value={String(Math.min(draft, max))} onChange={(value) => {
             setDraft(Number(value));
             onChange(Number(value));
           }} />

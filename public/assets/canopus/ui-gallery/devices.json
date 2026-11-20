@@ -1,0 +1,26 @@
+[
+  {
+    "id": "xiaomi-band-10-pro-3.101.043",
+    "name": "小米手环 10 Pro",
+    "width": 336,
+    "height": 480,
+    "safeWidth": 336,
+    "radius": 40
+  },
+  {
+    "id": "xiaomi-band-11-4.100.155",
+    "name": "小米手环 11",
+    "width": 212,
+    "height": 520,
+    "safeWidth": 188,
+    "radius": 106
+  },
+  {
+    "id": "redmi-watch",
+    "name": "Redmi Watch",
+    "width": 432,
+    "height": 514,
+    "safeWidth": 388,
+    "radius": 103
+  }
+]

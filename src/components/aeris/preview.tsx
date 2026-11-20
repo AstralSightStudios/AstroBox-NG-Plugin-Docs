@@ -1,57 +1,131 @@
 "use client";
 
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ListBox, Select } from "@heroui/react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import devices from "../../../public/assets/canopus/ui-gallery/devices.json";
 import { hasPreviewOptions, PreviewOptions } from "./preview-options";
 import "./preview.css";
 
+const defaultDevice = devices[0];
+const componentsWithDevicePreviews = new Set([
+  "page", "scroll", "pager", "theme", "gallery", "switch", "radio", "choice-list", "checkbox",
+  "stepped-slider", "progress-bar", "rolling-time", "option-grid", "confirm-slider",
+  "keyboard", "menu", "stepper", "countdown-card",
+]);
+
 const codePanel = "var(--aeris-panel-background, #191919)";
+
+const previewStyles: Partial<Record<string, ReadonlyArray<readonly [id: string, label: string]>>> = {
+  dialog: [["double", "双按钮"], ["single", "单按钮"]],
+  header: [
+    ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"],
+    ["simple", "Simple"], ["center-simple", "CenterSimple"], ["navigation", "Navigation"], ["large-title", "Large Title"],
+  ],
+  "status-card": [["default", "Default"], ["simple", "Simple"]],
+  "progress-ring": [["determinate", "Determinate"], ["indeterminate", "Indeterminate"]],
+  "text-block": [["standard", "Standard"], ["compact", "Compact"]],
+  "capsule-button": [["regular", "Regular"], ["secondary", "Secondary"], ["primary", "Primary"]],
+  "icon-button": [["neutral", "Neutral"], ["accent", "Accent"]],
+  card: [["chevron", "Chevron"], ["up-down", "UpDown"], ["none", "None"]],
+  "numeric-wheel": [["with-unit", "WithUnit"], ["number-only", "NumberOnly"]],
+  "confirmation-overlay": [["simple", "Simple"], ["complex", "Complex"], ["primary-soft", "PrimarySoft"], ["primary", "Primary"]],
+};
+
+const largeTitleLayouts = [
+  { id: "top", label: "2 Buttons" },
+  { id: "left", label: "Right" },
+  { id: "right", label: "Left" },
+] as const;
+type LargeTitleLayout = (typeof largeTitleLayouts)[number]["id"];
 
 export function AerisPreview({
   component,
   title,
   palette,
+  buttonTheme = "glass",
   children,
 }: {
   component: string;
   title: string;
   palette?: string;
+  buttonTheme?: "glass" | "flat";
   children?: ReactNode;
 }) {
+  const [deviceId, setDeviceId] = useState(defaultDevice.id);
   const [height, setHeight] = useState<number>();
   const [settings, setSettings] = useState<{ option: number; color?: string; firstStage?: number; firstTap?: string }>();
   const [pendingSettings, setPendingSettings] = useState<typeof settings>();
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeOverflows, setCodeOverflows] = useState(false);
+  const [activeStyle, setActiveStyle] = useState(0);
+  const [largeTitleLayout, setLargeTitleLayout] = useState<LargeTitleLayout>("top");
+  const [showStatusDisclosure, setShowStatusDisclosure] = useState(true);
+  const tabsId = useId();
+  const tabs = useRef<HTMLDivElement>(null);
   const iframe = useRef<HTMLIFrameElement>(null);
   const code = useRef<HTMLDivElement>(null);
-  const params = new URLSearchParams({ component });
-  const hasControls = hasPreviewOptions(component);
+  const styles = previewStyles[component];
+  const isGallery = component === "gallery";
+  const hasDevicePreview = Boolean(styles) || componentsWithDevicePreviews.has(component);
+  const device = hasDevicePreview ? devices.find(({ id }) => id === deviceId) ?? defaultDevice : defaultDevice;
+  const previewContentWidth = device.safeWidth - 8;
+  const maxWheelColumns = previewContentWidth >= 3 * 72 ? 3 : 2;
+  const variant = styles?.[activeStyle]?.[0];
+  const showLargeTitleLayouts = component === "header" && variant === "large-title";
+  const hasControls = hasPreviewOptions(component) && variant !== "indeterminate";
 
-  if (settings?.color !== undefined) params.set("color", settings.color);
-  if (settings !== undefined) params.set("option", String(settings.option));
-  if (settings?.firstStage !== undefined) params.set("firstStage", String(settings.firstStage));
-  if (settings?.firstTap !== undefined) params.set("firstTap", settings.firstTap);
-  if (palette !== undefined) params.set("palette", palette);
+  function activateStyle(index: number) {
+    if (activeStyle !== index) {
+      setHeight(undefined);
+      setActiveStyle(index);
+    }
+  }
+
+  function navigateStyles(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!styles) return;
+    const last = styles.length - 1;
+    const next = {
+      ArrowRight: (index + 1) % styles.length,
+      ArrowLeft: (index + last) % styles.length,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    activateStyle(next);
+    const tab = tabs.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next];
+    tab?.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      tab?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  }
+
+  const readCropHeight = useCallback(() => {
+    const viewport = iframe.current?.contentDocument?.getElementById("viewport");
+    const cropHeight = Number(viewport?.dataset.cropHeight);
+    if (Number.isInteger(cropHeight) && cropHeight > 0 && cropHeight <= device.height) {
+      setHeight(cropHeight);
+    }
+  }, [device.height]);
 
   useEffect(() => {
     function resize(event: MessageEvent) {
       if (event.origin !== window.location.origin || event.source !== iframe.current?.contentWindow) return;
       const { type, height } = event.data ?? {};
-      if (type === "aeris-preview-size" && Number.isInteger(height) && height >= 1 && height <= 480) {
+      if (type === "aeris-preview-size" && Number.isInteger(height) && height >= 1 && height <= device.height) {
         setHeight(height);
       }
     }
 
     window.addEventListener("message", resize);
-    // 预览可能在 React 接管页面之前完成初始化。
-    const viewport = iframe.current?.contentDocument?.getElementById("viewport");
-    const initialHeight = Number(viewport?.dataset.cropHeight);
-    if (Number.isInteger(initialHeight) && initialHeight >= 1 && initialHeight <= 480) {
-      setHeight(initialHeight);
-    }
     return () => window.removeEventListener("message", resize);
-  }, []);
+  }, [device.height]);
+
+  useEffect(() => {
+    // The preview can finish loading before hydration attaches the load handler.
+    readCropHeight();
+  }, [readCropHeight]);
 
   useEffect(() => {
     if (!pendingSettings) return;
@@ -71,35 +145,147 @@ export function AerisPreview({
     return () => observer.disconnect();
   }, [children]);
 
+  let frameSource = `/assets/canopus/ui-gallery/preview.html?${new URLSearchParams({ component })}`;
+  if (isGallery) {
+    frameSource = `/assets/canopus/ui-gallery/gallery.html?${new URLSearchParams({ device: device.id })}`;
+  } else if (hasDevicePreview) {
+    let option: number | string | boolean | undefined = settings?.option;
+    if (showLargeTitleLayouts) option = largeTitleLayout;
+    if (component === "status-card") option = showStatusDisclosure;
+    if (component === "numeric-wheel" && settings) option = Math.min(settings.option, maxWheelColumns);
+    const scene = component === "theme"
+      ? [component, buttonTheme, ...(palette ?? "").split(",")].join(":")
+      : [component, variant ?? "default", option, settings?.color?.replace(/^#/, "") ?? settings?.firstStage, settings?.firstTap].join(":");
+    frameSource = `/assets/canopus/ui-gallery/component-previews.html?${new URLSearchParams({ scene, device: device.id })}`;
+  }
+
+  const frameHeight = height ?? device.height;
+  const showDeviceOutline = frameHeight === device.height;
+  const borderRadius = showDeviceOutline
+    ? `${device.radius / device.width * 100}% / ${device.radius / device.height * 100}%`
+    : undefined;
   const frame = (
-    <div className={`relative w-full overflow-hidden ${component === "theme" ? "max-w-[336px]" : "max-w-[168px]"}${height === 480
-      ? " rounded-[20px] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-white/20"
-      : ""}`}>
+    <div className={`relative w-full overflow-hidden${showDeviceOutline
+      ? " after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-white/20"
+      : ""}`}
+      style={{ borderRadius, maxWidth: device.width * (isGallery || component === "theme" ? 1 : 0.5) }}>
       <iframe
+        key={`${device.id}:${variant ?? component}`}
         ref={iframe}
         className="block h-auto w-full max-w-full border-0"
-        style={{ aspectRatio: `336 / ${height ?? 480}` }}
-        title={title}
-        width={336}
-        height={480}
-        src={`/assets/canopus/ui-gallery/preview.html?${params}`}
+        style={{ aspectRatio: `${device.width} / ${frameHeight}` }}
+        title={[title, device.name, styles?.[activeStyle]?.[1]].filter(Boolean).join(" · ")}
+        width={device.width}
+        height={frameHeight}
+        src={frameSource}
+        onLoad={readCropHeight}
       />
     </div>
   );
-
-  if (component === "theme") {
-    return <div className="not-prose">{frame}</div>;
-  }
 
   const codeCollapsed = Boolean(children) && codeOverflows && !codeOpen;
 
   return (
     <div data-theme="dark"
       className={`aeris-preview-controls dark not-prose rounded-xl border border-fd-border bg-[var(--aeris-panel-background,#191919)] text-fd-foreground [color-scheme:dark]`}>
-      <PreviewOptions component={component} onChange={(option, color, firstStage, firstTap) => setPendingSettings({ option, color, firstStage, firstTap })} />
+      {hasDevicePreview && (
+        <div className="flex min-w-0 items-stretch border-b border-fd-border">
+          <Select aria-label="预览设备"
+            className={`max-w-[55%] shrink-0${styles ? " border-e border-fd-border" : ""}`}
+            value={device.id} onChange={(value) => {
+              if (typeof value === "string" && value !== device.id) {
+                setHeight(undefined);
+                setDeviceId(value);
+              }
+            }}>
+            <Select.Trigger aria-label="预览设备"
+              className="h-full! min-h-10! min-w-0! rounded-none! border-0! bg-transparent! pe-8! ps-3! font-semibold shadow-none! focus-visible:outline-offset-[-2px]!">
+              <Select.Value className="min-w-0 truncate text-sm" />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover className="aeris-preview-popover dark" data-theme="dark" placement="bottom start">
+              <ListBox>
+                {devices.map(({ id, name }) => (
+                  <ListBox.Item key={id} id={id} textValue={name}>
+                    {name}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+          </Select>
 
-      <div className={`grid min-h-[328px] content-center justify-items-center bg-black p-4 sm:p-8${hasControls ? "" : " rounded-t-[calc(var(--radius-xl)-1px)]"}${children ? "" : " rounded-b-[calc(var(--radius-xl)-1px)]"}`}>
-        {frame}
+          {styles && (
+            <div ref={tabs} role="tablist" aria-label="预览样式"
+              className="flex min-w-0 flex-1 gap-1 overflow-x-auto px-2 pt-2">
+              {styles.map(([id, label], index) => {
+                const selected = index === activeStyle;
+                return (
+                  <div key={id} role="presentation"
+                    className={`flex shrink-0 items-stretch rounded-t-md border-b-2 ${selected ? "border-current text-fd-foreground" : "border-transparent text-fd-muted-foreground"}`}>
+                    <button id={`${tabsId}-tab-${index}`} type="button" role="tab"
+                      aria-selected={selected} aria-controls={`${tabsId}-panel-${index}`}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => activateStyle(index)} onKeyDown={(event) => navigateStyles(event, index)}
+                      className={`whitespace-nowrap pb-2 pl-3 pt-1.5 text-sm hover:text-fd-foreground ${id === "large-title" ? "pr-1" : "pr-3"} ${selected ? "font-semibold" : ""}`}>
+                      {label}
+                    </button>
+                    {id === "large-title" && (
+                      <Select aria-label="大标题按钮组合" value={largeTitleLayout} onChange={(value) => {
+                        const layout = largeTitleLayouts.find(({ id }) => id === value);
+                        if (layout) {
+                          setLargeTitleLayout(layout.id);
+                          activateStyle(index);
+                        }
+                      }}>
+                        <Select.Trigger aria-label="大标题按钮组合"
+                          className="h-full! min-h-0! w-7! min-w-0! justify-center! rounded-none! border-0! bg-transparent! px-0! pb-0.5! shadow-none!">
+                          <Select.Indicator />
+                        </Select.Trigger>
+                        <Select.Popover className="aeris-preview-popover dark" data-theme="dark" placement="bottom end">
+                          <ListBox>
+                            {largeTitleLayouts.map(({ id, label }) => (
+                              <ListBox.Item key={id} id={id} textValue={label}>
+                                {label}
+                                <ListBox.ItemIndicator />
+                              </ListBox.Item>
+                            ))}
+                          </ListBox>
+                        </Select.Popover>
+                      </Select>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {styles?.map(([id], index) => index !== activeStyle && (
+        <div key={id} hidden role="tabpanel"
+          id={`${tabsId}-panel-${index}`} aria-labelledby={`${tabsId}-tab-${index}`} />
+      ))}
+      <div id={styles ? `${tabsId}-panel-${activeStyle}` : undefined}
+        role={styles ? "tabpanel" : undefined}
+        aria-labelledby={styles ? `${tabsId}-tab-${activeStyle}` : undefined}>
+        {component === "status-card" && previewContentWidth >= 260 && (
+          <div className="border-b border-fd-border px-4 py-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-fd-foreground">
+              <input type="checkbox" checked={showStatusDisclosure}
+                onChange={(event) => setShowStatusDisclosure(event.target.checked)}
+                className="size-4 accent-white" />
+              显示尾部箭头
+            </label>
+          </div>
+        )}
+        <div hidden={!hasControls}>
+          <PreviewOptions component={component} maxWheelColumns={maxWheelColumns} onChange={(option, color, firstStage, firstTap) => setPendingSettings({ option, color, firstStage, firstTap })} />
+        </div>
+
+        <div className={`grid min-h-[328px] content-center justify-items-center bg-black p-4 sm:p-8${hasDevicePreview ? "" : " rounded-t-[calc(var(--radius-xl)-1px)]"}${children ? "" : " rounded-b-[calc(var(--radius-xl)-1px)]"}`}>
+          {frame}
+        </div>
       </div>
 
       {children && (

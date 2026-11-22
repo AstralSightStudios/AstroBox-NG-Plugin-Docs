@@ -10,6 +10,7 @@ import {
 import { createRelativeLink } from "fumadocs-ui/mdx";
 import { getMDXComponents } from "@/mdx-components";
 import { source } from "@/lib/source";
+import { CopyDocForAgent } from "@/components/copy-doc-for-agent";
 import { Footer } from "@/components/footer";
 import {
   RoundedTableOfContent,
@@ -19,6 +20,7 @@ import {
   resolvePageDescription,
   siteKeywords,
   siteTitle,
+  siteUrl,
 } from "@/lib/site-config";
 
 export async function generateMetadata({
@@ -91,6 +93,8 @@ export default async function DocPage({
   };
   const MDX = pageData.body;
   const title = pageData.title ?? siteTitle;
+  const content = await page.data.getText("processed");
+  const markdown = `# ${title}\n\n来源：${new URL(page.url, siteUrl)}\n\n${content}`.trim();
   const [section, gallery, entry] = page.slugs;
   const isAerisComponent = section === "canopus-dev" && gallery === "ui-gallery" && entry !== undefined
     && !["getting-started", "components", "theme", "linoval-sans"].includes(entry);
@@ -104,7 +108,10 @@ export default async function DocPage({
       footer={{ children: <Footer /> }}
       className={isAerisComponent ? "aeris-component-doc" : undefined}
     >
-      <DocsTitle className={isAerisComponent ? "text-3xl font-bold sm:text-4xl" : undefined}>{title}</DocsTitle>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <DocsTitle className={isAerisComponent ? "text-3xl font-bold sm:text-4xl" : undefined}>{title}</DocsTitle>
+        <CopyDocForAgent key={page.url} markdown={markdown} />
+      </div>
       <DocsDescription className={isAerisComponent ? "mb-4" : undefined}>{pageData.description}</DocsDescription>
       <DocsBody>
         <MDX

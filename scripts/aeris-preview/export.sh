@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build from Aeris UI 2b5269a with Emscripten active and LVGL_DIR set.
+# Build from Aeris UI with Band 11 card layouts and SliderDialog. Activate Emscripten and set LVGL_DIR.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -9,6 +9,7 @@ fi
 
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 aeris=$(CDPATH='' cd -- "$1" && pwd)
+native="$aeris/devbox/native"
 output="$script_dir/../../public/assets/canopus/ui-gallery"
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
@@ -18,6 +19,7 @@ ln -s "$aeris/crates" "$staging/crates"
 preview="$staging/devbox/component-previews"
 mkdir -p "$preview/src"
 cp "$aeris/devbox/component-previews/"Cargo.* "$preview/"
+cp "$native/shell.html" "$preview/"
 cp "$aeris/devbox/component-previews/src/"*.rs "$preview/src/"
 cp "$script_dir/scenes.rs" "$preview/src/docs.rs"
 patch --batch -s -d "$preview" -p1 < "$script_dir/upstream.patch"
@@ -28,7 +30,6 @@ CARGO_TARGET_DIR=$(CDPATH='' cd -- "$build_dir" && pwd)
 export CARGO_TARGET_DIR
 export CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_RUSTFLAGS="${CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_RUSTFLAGS:--C panic=abort}"
 
-native="$aeris/devbox/native"
 native_build="$CARGO_TARGET_DIR/preview-native"
 mkdir -p "$native_build"
 for file in Makefile browser.c; do
@@ -53,14 +54,15 @@ build_preview() {
   manifest=$1
   library=$2
   filename=$3
-  shift 3
+  shell=$4
+  shift 4
   "${CARGO:-cargo}" build --locked --release --target "$target" --manifest-path "$manifest" "$@"
   "${EMCC:-emcc}" -Os -flto -sSINGLE_FILE=1 -sEXPORTED_RUNTIME_METHODS=UTF8ToString,callMain \
-    -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=131072 --shell-file "$native/shell.html" \
+    -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=131072 --shell-file "$shell" \
     "$native_build/browser.o" "$CARGO_TARGET_DIR/$target/release/$library" "$lvgl_lib" -o "$staging/$filename"
 }
-build_preview "$preview/Cargo.toml" libaeris_component_previews.a component-previews.html
-build_preview "$aeris/examples/gallery/Cargo.toml" libaeris_gallery_device.a gallery.html --features devbox
+build_preview "$preview/Cargo.toml" libaeris_component_previews.a component-previews.html "$preview/shell.html"
+build_preview "$aeris/examples/gallery/Cargo.toml" libaeris_gallery_device.a gallery.html "$native/shell.html" --features devbox
 
 node --input-type=module - "$aeris" "$staging" <<'JS'
 import { readFileSync, writeFileSync } from 'node:fs';

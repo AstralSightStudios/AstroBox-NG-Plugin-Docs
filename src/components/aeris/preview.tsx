@@ -2,12 +2,49 @@
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { ListBox, Select } from "@heroui/react";
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import devices from "../../../public/assets/canopus/ui-gallery/devices.json";
 import { hasPreviewOptions, PreviewOptions } from "./preview-options";
 import "./preview.css";
 
 const defaultDevice = devices[0];
+const deviceStorageKey = "aeris:preview-device";
+const deviceListeners = new Set<() => void>();
+let unsavedDevice: typeof defaultDevice | undefined;
+
+function readDevice() {
+  if (unsavedDevice) return unsavedDevice;
+  try {
+    const id = window.localStorage.getItem(deviceStorageKey);
+    return devices.find((device) => device.id === id) ?? defaultDevice;
+  } catch {
+    return defaultDevice;
+  }
+}
+
+function subscribeToDevice(listener: () => void) {
+  function syncDevice(event: StorageEvent) {
+    if (event.key === deviceStorageKey || event.key === null) listener();
+  }
+
+  deviceListeners.add(listener);
+  window.addEventListener("storage", syncDevice);
+  return () => {
+    deviceListeners.delete(listener);
+    window.removeEventListener("storage", syncDevice);
+  };
+}
+
+function saveDevice(device: typeof defaultDevice) {
+  try {
+    window.localStorage.setItem(deviceStorageKey, device.id);
+    unsavedDevice = undefined;
+  } catch {
+    unsavedDevice = device;
+  }
+  for (const listener of deviceListeners) listener();
+}
+
 const componentsWithDevicePreviews = new Set([
   "page", "scroll", "pager", "theme", "gallery", "switch", "radio", "choice-list", "checkbox",
   "stepped-slider", "progress-bar", "rolling-time", "option-grid", "confirm-slider",
@@ -52,8 +89,8 @@ export function AerisPreview({
   buttonTheme?: "glass" | "flat";
   children?: ReactNode;
 }) {
-  const [deviceId, setDeviceId] = useState(defaultDevice.id);
-  const [height, setHeight] = useState<number>();
+  const preferredDevice = useSyncExternalStore(subscribeToDevice, readDevice, () => defaultDevice);
+  const [crop, setCrop] = useState<{ frame: string; height: number }>();
   const [settings, setSettings] = useState<{ option: number; color?: string; firstStage?: number; firstTap?: string }>();
   const [pendingSettings, setPendingSettings] = useState<typeof settings>();
   const [codeOpen, setCodeOpen] = useState(false);
@@ -68,16 +105,17 @@ export function AerisPreview({
   const styles = previewStyles[component];
   const isGallery = component === "gallery";
   const hasDevicePreview = Boolean(styles) || componentsWithDevicePreviews.has(component);
-  const device = hasDevicePreview ? devices.find(({ id }) => id === deviceId) ?? defaultDevice : defaultDevice;
+  const device = hasDevicePreview ? preferredDevice : defaultDevice;
   const previewContentWidth = device.safeWidth - 8;
   const maxWheelColumns = previewContentWidth >= 3 * 72 ? 3 : 2;
   const variant = styles?.[activeStyle]?.[0];
+  const frameKey = `${device.id}:${variant ?? component}`;
   const showLargeTitleLayouts = component === "header" && variant === "large-title";
   const hasControls = hasPreviewOptions(component) && variant !== "indeterminate";
 
   function activateStyle(index: number) {
     if (activeStyle !== index) {
-      setHeight(undefined);
+      setCrop(undefined);
       setActiveStyle(index);
     }
   }
@@ -105,22 +143,22 @@ export function AerisPreview({
     const viewport = iframe.current?.contentDocument?.getElementById("viewport");
     const cropHeight = Number(viewport?.dataset.cropHeight);
     if (Number.isInteger(cropHeight) && cropHeight > 0 && cropHeight <= device.height) {
-      setHeight(cropHeight);
+      setCrop({ frame: frameKey, height: cropHeight });
     }
-  }, [device.height]);
+  }, [device.height, frameKey]);
 
   useEffect(() => {
     function resize(event: MessageEvent) {
       if (event.origin !== window.location.origin || event.source !== iframe.current?.contentWindow) return;
       const { type, height } = event.data ?? {};
       if (type === "aeris-preview-size" && Number.isInteger(height) && height >= 1 && height <= device.height) {
-        setHeight(height);
+        setCrop({ frame: frameKey, height });
       }
     }
 
     window.addEventListener("message", resize);
     return () => window.removeEventListener("message", resize);
-  }, [device.height]);
+  }, [device.height, frameKey]);
 
   useEffect(() => {
     // The preview can finish loading before hydration attaches the load handler.
@@ -159,8 +197,10 @@ export function AerisPreview({
     frameSource = `/assets/canopus/ui-gallery/component-previews.html?${new URLSearchParams({ scene, device: device.id })}`;
   }
 
-  const frameHeight = height ?? device.height;
-  const showDeviceOutline = frameHeight === device.height;
+  const reportedHeight = crop?.frame === frameKey ? crop.height : undefined;
+  const frameHeight = reportedHeight ?? device.height;
+  const showDeviceOutline = frameHeight === device.height &&
+    (reportedHeight !== undefined || isGallery || !hasDevicePreview);
   const borderRadius = showDeviceOutline
     ? `${device.radius / device.width * 100}% / ${device.radius / device.height * 100}%`
     : undefined;
@@ -170,7 +210,7 @@ export function AerisPreview({
       : ""}`}
       style={{ borderRadius, maxWidth: device.width * (isGallery || component === "theme" ? 1 : 0.5) }}>
       <iframe
-        key={`${device.id}:${variant ?? component}`}
+        key={frameKey}
         ref={iframe}
         className="block h-auto w-full max-w-full border-0"
         style={{ aspectRatio: `${device.width} / ${frameHeight}` }}
@@ -193,10 +233,8 @@ export function AerisPreview({
           <Select aria-label="预览设备"
             className={`max-w-[55%] shrink-0${styles ? " border-e border-fd-border" : ""}`}
             value={device.id} onChange={(value) => {
-              if (typeof value === "string" && value !== device.id) {
-                setHeight(undefined);
-                setDeviceId(value);
-              }
+              const selected = devices.find(({ id }) => id === value);
+              if (selected && selected !== device) saveDevice(selected);
             }}>
             <Select.Trigger aria-label="预览设备"
               className="h-full! min-h-10! min-w-0! rounded-none! border-0! bg-transparent! pe-8! ps-3! font-semibold shadow-none! focus-visible:outline-offset-[-2px]!">
@@ -269,7 +307,7 @@ export function AerisPreview({
       <div id={styles ? `${tabsId}-panel-${activeStyle}` : undefined}
         role={styles ? "tabpanel" : undefined}
         aria-labelledby={styles ? `${tabsId}-tab-${activeStyle}` : undefined}>
-        {component === "status-card" && previewContentWidth >= 260 && (
+        {component === "status-card" && (
           <div className="border-b border-fd-border px-4 py-3">
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-fd-foreground">
               <input type="checkbox" checked={showStatusDisclosure}

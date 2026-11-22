@@ -7,7 +7,7 @@ const fields = [
   { id: "background", label: "页面背景", color: "#000000", description: "页面底色" },
   { id: "primary", label: "主文字", color: "#FFFFFF", description: "卡片标题、选项文字、弹窗正文" },
   { id: "secondary", label: "次文字", color: "#AAAAAA", description: "卡片副标题、弹窗取消按钮" },
-  { id: "accent", label: "强调色", color: "#0088FF", description: "标题栏标题、选项副标题、弹窗标题和主按钮" },
+  { id: "accent", label: "强调色", color: "#0091FF", description: "标题栏标题、选项副标题、弹窗标题和主按钮" },
 ];
 
 const defaults = fields.map(({ color }) => color);

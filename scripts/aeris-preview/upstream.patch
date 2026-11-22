@@ -16,10 +16,9 @@
          text_block::{self, TextBlockOptions, TextBlockStyle},
      },
      gallery_set_crop_height,
--    geometry::{Rect, Viewport},
+     geometry::{Rect, Viewport},
 -    header::HEADER_HEIGHT,
 -    lvx_event_add, lvx_event_get_user_data, lvx_object_align, lvx_object_scroll_y,
-+    geometry::{Rect, ScreenShape, Viewport},
 +    lvx_event_add, lvx_event_get_user_data, lvx_object_scroll_y,
      progress_ring::STEPS,
      theme,
@@ -72,9 +71,9 @@
      for (title, detail) in [
          ("Notifications", "Allowed apps"),
          ("Display", "Brightness"),
-@@ -113,10 +114,6 @@
+@@ -119,10 +120,6 @@
          }
-         y += 106;
+         y += height + 8;
      }
 -    if footer {
 -        // Keep the final row clear of the footer when scrolled all the way down.
@@ -83,7 +82,7 @@
      if large_title {
          HEADER.with_borrow_mut(|saved| *saved = Some(header));
          unsafe { lvx_event_add(scroll, on_scroll, 12, scroll) };
-@@ -126,9 +123,16 @@
+@@ -132,46 +129,54 @@
  
  fn status_cards(
      root: Obj,
@@ -91,51 +90,82 @@
      style: cards::StatusCardStyle,
      show_disclosure_indicator: bool,
  ) -> Option<i32> {
-+    let safe = viewport.content();
-+    let rows_height = 3 * cards::STATUS_CARD_HEIGHT + 40;
-+    let scrolls = rows_height > safe.h;
-+    let parent = if scrolls { unsafe { page::scroll_in(root, safe) } } else { root };
-+    if parent.is_null() { return None; }
-+    let area = if scrolls { Rect::new(0, 0, safe.w, safe.h) } else { safe };
-     for (index, (kind, title, subtitle)) in [
+-    let profile = aeris_ui::device::display_profile();
+-    let width = if profile == aeris_ui::geometry::DisplayProfile::BAND_11 {
+-        profile.viewport.bounds().w - 8
++    let safe = docs::component_area(viewport);
++    let band = viewport == aeris_ui::geometry::DisplayProfile::BAND_11.viewport;
++    let column = if band {
++        Rect::new(0, safe.y, viewport.bounds().w, safe.h)
+     } else {
+-        cards::WIDTH
+-    };
+-    let mut y = 8;
+-    for (kind, title, subtitle) in [
++        safe
++    };
++    let width = column.w - 8;
++    let samples = [
          (cards::StatusKind::Success, "All Set", "Ready to go"),
          (cards::StatusKind::Warning, "Attention", "Check settings"),
-@@ -138,9 +142,9 @@
-     .enumerate()
-     {
+         (cards::StatusKind::Error, "Error", "Please try again"),
+-    ] {
++    ].map(|(kind, title, subtitle)| {
+         let options = cards::StatusCardOptions {
+             kind,
+             show_disclosure_indicator,
+             ..Default::default()
+         };
+         let height = cards::status_card_height(width, title, subtitle, style, options);
++        (title, subtitle, options, height)
++    });
++    let content_height = samples.iter().map(|(_, _, _, height)| height + 12).sum::<i32>() + 4;
++    let scrolls = content_height > safe.h;
++    let (parent, x, mut y) = if scrolls {
++        (unsafe { page::scroll_in(root, column) }, 4, 8)
++    } else {
++        (root, column.x + 4, column.y + 8)
++    };
++    if parent.is_null() {
++        return None;
++    }
++    for (title, subtitle, options, height) in samples {
          let card = unsafe {
--            cards::status_card_with_style(
+-            cards::status_card_in(
 -                root,
--                8 + index as i32 * (cards::STATUS_CARD_HEIGHT + 12),
-+            cards::status_card_in(
-+                parent,
-+                Rect::new(area.x + 4, area.y + 8 + index as i32 * (cards::STATUS_CARD_HEIGHT + 12), area.w - 8, cards::STATUS_CARD_HEIGHT),
-                 title,
-                 subtitle,
-                 style,
-@@ -155,10 +159,10 @@
+-                Rect::new(4, y, width, height),
+-                title,
+-                subtitle,
+-                style,
+-                options,
+-            )
++            cards::status_card_in(parent, Rect::new(x, y, width, height), title, subtitle, style, options)
+         };
+         if card.is_null() {
              return None;
          }
+         y += height + 12;
      }
--    Some(3 * cards::STATUS_CARD_HEIGHT + 40)
+-    Some(y - 4)
 -}
 -
 -fn rings(root: Obj, style: ProgressRingStyle, steps: u32, color: Option<u32>) -> Option<i32> {
-+    Some(if scrolls { viewport.bounds().h } else { safe.y + rows_height })
++    Some(if scrolls { viewport.bounds().h } else { safe.y + content_height })
 +}
 +
 +fn rings(root: Obj, safe: Rect, style: ProgressRingStyle, steps: u32, color: Option<u32>) -> Option<i32> {
      let is_determinate = style == ProgressRingStyle::Determinate;
      for (i, show_background) in [true, false].into_iter().enumerate() {
          for (column, progress) in (if is_determinate {
-@@ -170,15 +174,15 @@
+@@ -183,15 +188,15 @@
          .enumerate()
          {
              let x = if is_determinate {
 -                23 + column as i32 * 114
-+                safe.x + (2 * column as i32 + 1) * safe.w / 6 - INDICATOR_SIZE / 2
-             } else {
+-            } else {
 -                137
++                safe.x + (2 * column as i32 + 1) * safe.w / 6 - INDICATOR_SIZE / 2
++            } else {
 +                safe.center_x() - INDICATOR_SIZE / 2
              };
              let mut ring = unsafe {
@@ -147,7 +177,7 @@
                      ProgressRingOptions {
                          style,
                          show_background,
-@@ -198,16 +202,16 @@
+@@ -211,16 +216,16 @@
                  } else {
                      b"Track hidden\0"
                  },
@@ -168,7 +198,7 @@
  }
  
  extern "C" fn wheel_event(event: Obj) {
-@@ -218,7 +222,7 @@
+@@ -231,7 +236,7 @@
      });
  }
  
@@ -177,7 +207,7 @@
      let columns = [
          Column {
              min: 0,
-@@ -245,7 +249,7 @@
+@@ -258,7 +263,7 @@
      let wheel = unsafe {
          NumericWheel::mount_with_styles(
              root,
@@ -186,7 +216,7 @@
              core::array::from_fn(|i| columns[i]),
              [style; N],
              0,
-@@ -254,7 +258,7 @@
+@@ -267,7 +272,7 @@
      }?;
      WHEEL
          .with_borrow_mut(|handle| *handle = Some(Box::new(move |event| wheel.handle_event(event))));
@@ -195,7 +225,7 @@
  }
  
  extern "C" fn open_confirmation(_: Obj) {
-@@ -310,13 +314,34 @@
+@@ -323,13 +328,34 @@
  
  extern "C" fn close_dialog(_: Obj) {
      DIALOG.with_borrow(|saved| {
@@ -231,7 +261,7 @@
      let layers = unsafe {
          dialog::confirmation(
              root,
-@@ -327,7 +352,7 @@
+@@ -340,7 +366,7 @@
              double.then_some("Cancel"),
          )
      }?;
@@ -240,7 +270,7 @@
      dialog::open(root, layers);
      Some(viewport.bounds().h)
  }
-@@ -371,14 +396,18 @@
+@@ -384,14 +410,18 @@
          "adaptive-round-button" => "round-button:glass-primary:bottom",
          _ => scene,
      };
@@ -259,11 +289,11 @@
 -    let [component, variant, settings @ ..] = params.as_slice() else {
 -        return false;
 -    };
-+    let safe = viewport.content();
++    let safe = docs::component_area(viewport);
      let height = match (*component, *variant) {
          ("layout", "settings") => layout::settings(root, viewport),
          ("layout", "empty") => layout::empty(root, viewport),
-@@ -389,10 +418,11 @@
+@@ -402,10 +432,11 @@
              } else {
                  cards::StatusCardStyle::Simple
              };
@@ -276,16 +306,28 @@
              if variant == "determinate" {
                  ProgressRingStyle::Determinate
              } else {
-@@ -413,7 +443,7 @@
+@@ -424,15 +455,15 @@
+             } else {
+                 (TextBlockStyle::Standard, if band { 220 } else { 152 })
+             };
+-            let width = if band {
+-                viewport.bounds().w - 8
+-            } else {
+-                cards::WIDTH
++            let (x, width) = if band {
++                (4, viewport.bounds().w - 8)
++            } else {
++                (safe.x + 4, safe.w - 8)
+             };
              unsafe {
                  text_block::create(
                      root,
--                    Rect::new(4, 4, 328, height),
-+                    Rect::new(safe.x + 4, safe.y + 4, safe.w - 8, height),
+-                    Rect::new(4, 4, width, height),
++                    Rect::new(x, safe.y + 4, width, height),
                      "Quick tip",
                      "Swipe down to open Quick Settings.",
                      TextBlockOptions {
-@@ -422,7 +452,7 @@
+@@ -441,7 +472,7 @@
                      },
                  )
              }
@@ -294,7 +336,15 @@
          }
          ("capsule-button", variant @ ("regular" | "secondary" | "primary")) => {
              let style = match variant {
-@@ -447,7 +477,7 @@
+@@ -450,7 +481,6 @@
+                 _ => page::ButtonStyle::Regular,
+             };
+             let height = style.height_in(viewport);
+-            let safe = viewport.content();
+             let button = unsafe {
+                 page::button_with_theme(
+                     root,
+@@ -466,7 +496,7 @@
                      if settings.contains(&"normal") { page::ButtonTheme::Normal } else { page::ButtonTheme::Glass },
                  )
              };
@@ -303,7 +353,7 @@
          }
          ("dialog", variant @ ("double" | "single")) => confirm_dialog(root, viewport, variant == "double"),
          ("round-button", variant) => round_action(root, viewport, variant, settings),
-@@ -457,9 +487,10 @@
+@@ -476,9 +506,10 @@
              } else {
                  lv::RoundButtonStyle::Neutral
              };
@@ -317,28 +367,36 @@
          }
          ("card", variant @ ("chevron" | "up-down" | "none")) => {
              let indicator = match variant {
-@@ -468,9 +499,9 @@
+@@ -486,19 +517,21 @@
+                 "none" => cards::JumpIndicator::None,
                  _ => cards::JumpIndicator::Chevron,
              };
++            let options = cards::JumpCardOptions { indicator, ..Default::default() };
++            let band = viewport == aeris_ui::geometry::DisplayProfile::BAND_11.viewport;
++            let width = if band { viewport.bounds().w - 8 } else { safe.w - 8 };
++            let x = if band { 4 } else { safe.x + 4 };
++            let height = cards::jump_card_height(width, "Settings", "Display", options);
              let (card, _) = unsafe {
 -                cards::jump_card_with_options(
 +                cards::jump_card_in(
                      root,
 -                    4,
-+                    Rect::new(safe.x + 4, safe.y + 4, safe.w - 8, 98),
++                    Rect::new(x, safe.y + 4, width, height),
                      "Settings",
                      "Display",
-                     cards::JumpCardOptions {
-@@ -479,7 +510,7 @@
-                     },
+-                    cards::JumpCardOptions {
+-                        indicator,
+-                        ..Default::default()
+-                    },
++                    options,
                  )
              };
 -            (!card.is_null()).then_some(106)
-+            (!card.is_null()).then_some(safe.y + 106)
++            (!card.is_null()).then_some(safe.y + height + 8)
          }
          ("numeric-wheel", variant @ ("number-only" | "with-unit")) => {
              let style = if variant == "number-only" {
-@@ -488,9 +519,9 @@
+@@ -507,9 +540,9 @@
                  NumericWheelStyle::WithUnit
              };
              match setting(settings, 0, 2u32) {
@@ -351,7 +409,7 @@
              }
          }
          ("confirmation-overlay", variant @ ("simple" | "complex" | "primary-soft" | "primary")) => {
-@@ -505,10 +536,13 @@
+@@ -524,10 +557,10 @@
                  settings,
              )
          }
@@ -360,10 +418,7 @@
      };
      if let Some(height) = height {
 -        unsafe { gallery_set_crop_height(height) };
-+        let profile = aeris_ui::device::display_profile();
-+        let screen_height = viewport.bounds().h;
-+        let crop = if profile.shape == ScreenShape::Rectangle { height.min(screen_height) } else { screen_height };
-+        unsafe { gallery_set_crop_height(crop) };
++        unsafe { gallery_set_crop_height(height.min(viewport.bounds().h)) };
          true
      } else {
          false
@@ -405,3 +460,43 @@
          &mut scratch,
      )
      .ok()?;
+--- a/shell.html
++++ b/shell.html
+@@ -43,7 +43,10 @@
+     const radius = device.shape === "rectangle" ? 0 : Math.min(device.width, device.height) / 2;
+     const outline = new Path2D();
+     outline.roundRect(0, 0, device.width, device.height, radius);
+-    if (radius) canvas.style.clipPath = `inset(0 round ${radius / device.width * 100}% / ${radius / device.height * 100}%)`;
++    const deviceClipPath = radius
++      ? `inset(0 round ${radius / device.width * 100}% / ${radius / device.height * 100}%)`
++      : "";
++    canvas.style.clipPath = deviceClipPath;
+     const context = canvas.getContext("2d", { alpha: false });
+     let cropHeight = canvas.height;
+     let frame;
+@@ -72,7 +75,7 @@
+       ];
+     };
+     function contains(x, y) {
+-      return context.isPointInPath(outline, x + 0.5, y + 0.5);
++      return cropHeight < canvas.height || context.isPointInPath(outline, x + 0.5, y + 0.5);
+     }
+     async function loadChineseFonts() {
+       const controller = new AbortController();
+@@ -106,6 +109,7 @@
+       galleryCrop(height) {
+         if (!Number.isInteger(height) || height < 1 || height > canvas.height) return;
+         cropHeight = height;
++        canvas.style.clipPath = height === canvas.height ? deviceClipPath : "";
+         viewport.style.setProperty("--crop-height", String(height));
+         viewport.dataset.cropHeight = String(height);
+         if (window.parent !== window && location.origin !== "null") {
+@@ -240,7 +244,7 @@
+               output.width = canvas.width;
+               output.height = cropHeight;
+               const capture = output.getContext("2d");
+-              capture.clip(outline);
++              if (cropHeight === canvas.height) capture.clip(outline);
+               capture.drawImage(canvas, 0, 0);
+               return output.toDataURL("image/png");
+             },

@@ -6,8 +6,8 @@ use aeris_ui::{
         card_menu::CardMenu,
         cards::{self, Choice, JumpCardOptions},
         checkbox::{self, Checkbox},
-        confirm_slider::{self, Slider},
-        countdown_card::{CardActions, CardState, CountdownCard},
+        confirm_slider::{self, Slider, SliderDialog},
+        countdown_card::{self, CardActions, CardState, CountdownCard},
         header::{HeaderBar, HeaderOptions, HeaderStyle},
         keyboard::{Keyboard, Labels},
         lv::{self, Font, Obj},
@@ -19,9 +19,9 @@ use aeris_ui::{
         stepped_slider::SteppedSlider,
     },
     font::DetailLayout,
-    geometry::{Rect, Viewport},
-    lvx_event_add, lvx_event_get_user_data, lvx_label_set_text, lvx_object_scroll_to_x,
-    lvx_object_set_size, lvx_timer_create, lvx_timer_delete,
+    geometry::{DisplayProfile, Rect, Viewport},
+    lvx_event_add, lvx_event_get_user_data, lvx_label_set_text, lvx_object_coords,
+    lvx_object_scroll_to_x, lvx_object_set_size, lvx_timer_create, lvx_timer_delete,
     progress_ring::STEPS,
     theme::{self, ButtonTheme, Color, Rgb},
 };
@@ -37,6 +37,7 @@ struct Demo {
     choices: Vec<Choice>,
     checkboxes: Vec<Checkbox>,
     slider: Option<Slider>,
+    slider_dialog: Option<SliderDialog>,
     stepped: Option<SteppedSlider>,
     progress: Option<ProgressBar>,
     rolling: Option<(RollingNumber, [&'static [u8]; 2])>,
@@ -63,7 +64,7 @@ pub fn apply_theme(variant: &str, settings: &[&str]) {
             .and_then(|value| Rgb::parse(value.as_bytes()))
     });
     let accent = &mut colors[Color::Accent as usize];
-    *accent = accent.or(Rgb::parse(b"#0088FF"));
+    *accent = accent.or(Rgb::parse(b"#0091FF"));
     theme::apply(
         if variant == "flat" {
             ButtonTheme::Normal
@@ -74,9 +75,25 @@ pub fn apply_theme(variant: &str, settings: &[&str]) {
     );
 }
 
+pub(super) fn component_area(viewport: Viewport) -> Rect {
+    let safe = viewport.content();
+    if viewport == DisplayProfile::BAND_11.viewport {
+        // Cropped scenes keep the available width without reserving space for the screen ends.
+        Rect::new(safe.x, 0, safe.w, viewport.bounds().h)
+    } else {
+        safe
+    }
+}
+
 pub fn mount(root: Obj, viewport: Viewport, component: &str, settings: &[&str]) -> Option<i32> {
     let screen = viewport.bounds();
-    let safe = viewport.content();
+    let safe = component_area(viewport);
+    let is_band_11 = viewport == DisplayProfile::BAND_11.viewport;
+    let card_column = if is_band_11 {
+        Rect::new(0, safe.y, screen.w, safe.h)
+    } else {
+        safe
+    };
     let content = safe.horizontal_inset(4)?;
     let row = |y, h| Rect::new(content.x, safe.y + y, content.w, h);
     unsafe {
@@ -84,9 +101,13 @@ pub fn mount(root: Obj, viewport: Viewport, component: &str, settings: &[&str]) 
             "page" | "scroll" => page_demo(root, viewport, component == "scroll"),
             "pager" => pager(root, viewport),
             "theme" => theme_demo(root, content),
-            "keyboard" | "menu" | "stepper" | "countdown-card" => {
-                fixed_widget(root, safe, component)
+            "stepper" if is_band_11 => switcher_demo(root, 8),
+            "countdown-card" if is_band_11 => countdown_demo(root, 8, screen.w),
+            "keyboard" | "menu" => {
+                let height = fixed_widget(root, viewport.content(), component)?;
+                Some(if is_band_11 { screen.h } else { height })
             }
+            "stepper" | "countdown-card" => fixed_widget(root, safe, component),
             "switch" | "radio" | "choice-list" => {
                 let labels: &[(&str, &str)] = match component {
                     "switch" => &[("Vibration", "Tap to toggle")],
@@ -97,29 +118,32 @@ pub fn mount(root: Obj, viewport: Viewport, component: &str, settings: &[&str]) 
                         ("Strong", "Three pulses"),
                     ],
                 };
-                let total_height = labels.len() as i32 * 106 + 8;
-                let (parent, bounds) = rows_parent(root, safe, total_height)?;
+                let options = cards::CardOptions::default();
+                let width = card_column.w - 8;
+                let height =
+                    |title, subtitle| cards::choice_height(width, title, subtitle, options);
+                let total_height = 8 + labels
+                    .iter()
+                    .map(|&(title, subtitle)| height(title, subtitle) + 8)
+                    .sum::<i32>();
+                let (parent, bounds) = rows_parent(root, card_column, total_height)?;
+                let mut y = bounds.y + 8;
                 for (index, &(title, subtitle)) in labels.iter().enumerate() {
-                    let area = Rect::new(
-                        bounds.x + 4,
-                        bounds.y + 8 + index as i32 * 106,
-                        bounds.w - 8,
-                        98,
-                    );
-                    let card = lv::card_in(parent, area);
+                    let row_height = height(title, subtitle);
+                    let card = lv::card_in(parent, Rect::new(bounds.x + 4, y, width, row_height));
                     if card.is_null() {
                         return None;
                     }
                     let choice = if component == "switch" {
-                        Choice::toggle_in(card, area.w, title, subtitle, false, Default::default())
+                        Choice::toggle_in(card, width, title, subtitle, false, options)
                     } else {
                         Choice::single_choice_in(
                             card,
-                            area.w,
+                            width,
                             title,
                             subtitle,
                             labels.len() > 1 && index == 0,
-                            Default::default(),
+                            options,
                         )
                     };
                     DEMO.with_borrow_mut(|demo| demo.choices.push(choice));
@@ -132,11 +156,22 @@ pub fn mount(root: Obj, viewport: Viewport, component: &str, settings: &[&str]) 
                         },
                         index,
                     );
+                    y += row_height + 8;
                 }
                 Some(safe.y + total_height)
             }
             "checkbox" => {
-                let (parent, bounds) = rows_parent(root, safe, 332)?;
+                let title = "Reminder";
+                let subtitle = "Tap to change";
+                let options = cards::CardOptions::default();
+                let width = card_column.w - 8;
+                let height = if is_band_11 {
+                    cards::choice_height(width, title, subtitle, options)
+                } else {
+                    checkbox::HEIGHT
+                };
+                let total_height = 8 + 3 * (height + 8);
+                let (parent, bounds) = rows_parent(root, card_column, total_height)?;
                 for (index, state) in [
                     checkbox::State::Unchecked,
                     checkbox::State::Mixed,
@@ -147,22 +182,17 @@ pub fn mount(root: Obj, viewport: Viewport, component: &str, settings: &[&str]) 
                 {
                     let area = Rect::new(
                         bounds.x + 4,
-                        bounds.y + 8 + index as i32 * 108,
-                        bounds.w - 8,
-                        checkbox::HEIGHT,
+                        bounds.y + 8 + index as i32 * (height + 8),
+                        width,
+                        height,
                     );
                     let checkbox = Checkbox::create_with_options(
-                        parent,
-                        area,
-                        "Reminder",
-                        "Tap to change",
-                        state,
-                        Default::default(),
+                        parent, area, title, subtitle, state, options,
                     )?;
                     lv::bind(checkbox.root(), toggle_checkbox, index);
                     DEMO.with_borrow_mut(|demo| demo.checkboxes.push(checkbox));
                 }
-                Some(safe.y + 332)
+                Some(safe.y + total_height)
             }
             "stepped-slider" => {
                 let count = setting(settings, 0, 3u8).clamp(1, 10);
@@ -212,6 +242,7 @@ pub fn mount(root: Obj, viewport: Viewport, component: &str, settings: &[&str]) 
                 Some(safe.y + 112 + ButtonStyle::Primary.height_in(viewport) + 8)
             }
             "option-grid" => {
+                let safe = viewport.content();
                 let body = page::scroll_in(root, safe);
                 if body.is_null() {
                     return None;
@@ -238,6 +269,20 @@ pub fn mount(root: Obj, viewport: Viewport, component: &str, settings: &[&str]) 
                     items,
                     select_option,
                 );
+                Some(screen.h)
+            }
+            "confirm-slider" if is_band_11 => {
+                let safe = viewport.content();
+                let mut dialog = SliderDialog::new(root, slide)?;
+                let height = ButtonStyle::Primary.height_in(viewport);
+                button(
+                    root,
+                    Rect::new(safe.x, safe.center_y() - height / 2, safe.w, height),
+                    "Open slider",
+                    open_slider,
+                );
+                dialog.show();
+                DEMO.with_borrow_mut(|demo| demo.slider_dialog = Some(dialog));
                 Some(screen.h)
             }
             "confirm-slider" => {
@@ -287,28 +332,33 @@ unsafe fn page_demo(root: Obj, viewport: Viewport, scrollable: bool) -> Option<i
         )
     }?;
     page::scroll_bars(body, Some(&header), None);
+    let width = bounds.w - 8;
+    let options = JumpCardOptions::default();
     if scrollable {
-        for (index, title) in ["One", "Two", "Three", "Four", "Five", "Six"]
-            .into_iter()
-            .enumerate()
-        {
-            let area = Rect::new(4, 8 + index as i32 * 106, bounds.w - 8, 98);
-            unsafe { cards::jump_card_in(body, area, title, "Drag to scroll", Default::default()) };
+        let mut y = 8;
+        for title in ["One", "Two", "Three", "Four", "Five", "Six"] {
+            let height = cards::jump_card_height(width, title, "Drag to scroll", options);
+            let area = Rect::new(4, y, width, height);
+            unsafe { cards::jump_card_in(body, area, title, "Drag to scroll", options) };
+            y += height + 8;
         }
     } else {
         let screen = viewport.bounds();
         let resolution = format!("{} × {}", screen.w, screen.h);
+        let height = cards::jump_card_height(width, "Screen", &resolution, options);
+        let button_y = height + 22;
+        let button_height = ButtonStyle::Primary.height_in(viewport);
         unsafe {
             cards::jump_card_in(
                 body,
-                Rect::new(4, 8, bounds.w - 8, 98),
+                Rect::new(4, 8, width, height),
                 "Screen",
                 &resolution,
-                Default::default(),
+                options,
             );
             button(
                 body,
-                Rect::new(4, 120, bounds.w - 8, 0),
+                Rect::new(4, button_y, width, 0),
                 "Update page\0",
                 update_page,
             );
@@ -316,7 +366,7 @@ unsafe fn page_demo(root: Obj, viewport: Viewport, scrollable: bool) -> Option<i
                 body,
                 b"\0",
                 0,
-                216,
+                button_y + button_height + 14,
                 bounds.w,
                 32,
                 Color::PrimaryText.resolve(),
@@ -343,13 +393,16 @@ unsafe fn pager(root: Obj, viewport: Viewport) -> Option<i32> {
         if page.is_null() {
             return None;
         }
+        let options = JumpCardOptions::default();
+        let width = safe.w - 8;
+        let height = cards::jump_card_height(width, title, "Swipe horizontally", options);
         unsafe {
             cards::jump_card_in(
                 page,
-                Rect::new(safe.x + 4, safe.center_y() - 49, safe.w - 8, 98),
+                Rect::new(safe.x + 4, safe.center_y() - height / 2, width, height),
                 title,
                 "Swipe horizontally",
-                JumpCardOptions::default(),
+                options,
             )
         };
     }
@@ -522,9 +575,19 @@ extern "C" fn update_page(_: Obj) {
     });
 }
 
+extern "C" fn open_slider(_: Obj) {
+    DEMO.with_borrow_mut(|demo| {
+        if let Some(dialog) = demo.slider_dialog.as_mut() {
+            dialog.show();
+        }
+    });
+}
+
 extern "C" fn slide(event: Obj) {
     DEMO.with_borrow_mut(|demo| {
-        if let Some(slider) = demo.slider.as_mut() {
+        if let Some(dialog) = demo.slider_dialog.as_mut() {
+            dialog.drag(event);
+        } else if let Some(slider) = demo.slider.as_mut() {
             slider.drag(event);
         }
     });
@@ -620,39 +683,10 @@ unsafe fn fixed_widget(root: Obj, safe: Rect, component: &str) -> Option<i32> {
                 lv::bind(card, open_menu, 0);
             }
             "countdown-card" => {
-                let card = CountdownCard::new_with_options(
-                    panel,
-                    8,
-                    *TIMER_SAMPLES[0],
-                    "Tea timer",
-                    CardActions {
-                        open: update_page,
-                        menu: update_page,
-                        toggle: toggle_countdown,
-                        data: 0,
-                    },
-                    Default::default(),
-                )?;
-                let label = lv::label(
-                    panel,
-                    b"\0",
-                    0,
-                    118,
-                    width,
-                    32,
-                    Color::PrimaryText.resolve(),
-                    Font::Small24,
-                );
-                DEMO.with_borrow_mut(|demo| {
-                    demo.countdown = Some(card);
-                    demo.feedback = Some(label);
-                    demo.remaining = 150;
-                });
+                countdown_demo(panel, 8, width)?;
             }
             _ => {
-                let (_, label) = cards::switcher(panel, 8, switch_step);
-                lvx_label_set_text(label, c"Stage 1".as_ptr().cast());
-                DEMO.with_borrow_mut(|demo| demo.feedback = Some(label));
+                switcher_demo(panel, 8)?;
             }
         }
     }
@@ -663,6 +697,55 @@ unsafe fn fixed_widget(root: Obj, safe: Rect, component: &str) -> Option<i32> {
         lv::style(panel, property, scale as u32);
     }
     Some(safe.y + ((height * scale) as u32).div_ceil(256) as i32)
+}
+
+unsafe fn switcher_demo(root: Obj, y: i32) -> Option<i32> {
+    let (row, label) = unsafe { cards::switcher(root, y, switch_step) };
+    if label.is_null() {
+        return None;
+    }
+    unsafe { lvx_label_set_text(label, c"Stage 1".as_ptr().cast()) };
+    DEMO.with_borrow_mut(|demo| demo.feedback = Some(label));
+    let [_, _, _, bottom] = unsafe { lvx_object_coords(row) };
+    Some(bottom + 9)
+}
+
+unsafe fn countdown_demo(root: Obj, y: i32, width: i32) -> Option<i32> {
+    let options = cards::CardOptions::default();
+    let card = unsafe {
+        CountdownCard::new_with_options(
+            root,
+            y,
+            *TIMER_SAMPLES[0],
+            "Tea timer",
+            CardActions {
+                open: update_page,
+                menu: update_page,
+                toggle: toggle_countdown,
+                data: 0,
+            },
+            options,
+        )
+    }?;
+    let feedback_y = y + countdown_card::height(options.show_subtitle) + 12;
+    let label = unsafe {
+        lv::label(
+            root,
+            b"\0",
+            0,
+            feedback_y,
+            width,
+            32,
+            Color::PrimaryText.resolve(),
+            Font::Small24,
+        )
+    };
+    DEMO.with_borrow_mut(|demo| {
+        demo.countdown = Some(card);
+        demo.feedback = Some(label);
+        demo.remaining = 150;
+    });
+    Some(feedback_y + 36)
 }
 
 extern "C" fn key_input(event: Obj) {

@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 const options: Record<string, { label: string; min: number; max: number; initial: number; select?: boolean; color?: string }> = {
   "confirmation-overlay": { label: "最后一段停留（秒，0 为关闭）", min: 0, max: 60, initial: 4 },
   "rolling-time": { label: "字号（px）", min: 16, max: 72, initial: 48 },
-  "progress-ring": { label: "中间示例进度", min: 0, max: 256, initial: 128, color: "#0088ff" },
+  "progress-ring": { label: "中间示例进度", min: 0, max: 256, initial: 128, color: "#ff8400" },
   "progress-bar": { label: "每次步进", min: 1, max: 256, initial: 64, color: "#0088ff" },
   "stepped-slider": { label: "轨道段数", min: 1, max: 10, initial: 3, select: true },
   "numeric-wheel": { label: "滚轮数量", min: 1, max: 3, initial: 2, select: true },

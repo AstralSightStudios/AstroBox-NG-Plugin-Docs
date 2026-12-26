@@ -55,6 +55,24 @@ const baseRedirects = [
   },
 ];
 
+const externalRedirects = [
+  {
+    source: "/discord",
+    destination: "https://discord.gg/P4PcVegAt4",
+    permanent: false,
+  },
+  {
+    source: "/en/discord",
+    destination: "https://discord.gg/P4PcVegAt4",
+    permanent: false,
+  },
+  {
+    source: "/zh-CN/discord",
+    destination: "https://discord.gg/P4PcVegAt4",
+    permanent: false,
+  },
+];
+
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
@@ -62,6 +80,7 @@ const config = {
   transpilePackages: ["@claralight-design/abweb-navbar"],
   async redirects() {
     return [
+      ...externalRedirects,
       ...baseRedirects,
       ...baseRedirects.map((item) => ({
         ...item,

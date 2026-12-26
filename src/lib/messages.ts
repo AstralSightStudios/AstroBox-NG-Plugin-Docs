@@ -141,7 +141,8 @@ const messagesZh = {
     licenseUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans",
     licenseSuffix: "协议共享",
     builtAt: "构建于",
-    qqGroup: "QQ 群: 1102457938",
+    communityLabel: "QQ 群: 1102457938",
+    communityUrl: "https://qm.qq.com/q/AL8Js6khKq",
     icp: "闽ICP备2024035715号-2",
   },
   blog: {
@@ -375,7 +376,8 @@ const messagesEn: typeof messagesZh = {
     licenseUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en",
     licenseSuffix: "",
     builtAt: "Built on",
-    qqGroup: "QQ Group: 1102457938",
+    communityLabel: "Discord",
+    communityUrl: "/discord",
     icp: "闽ICP备2024035715号-2",
   },
   blog: {

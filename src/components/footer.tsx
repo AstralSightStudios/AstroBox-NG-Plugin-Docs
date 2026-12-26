@@ -64,12 +64,12 @@ export function Footer() {
           <LanguageSwitcher variant="footer" className="mb-1" />
 
           <a
-            href="https://qm.qq.com/q/AL8Js6khKq"
+            href={footer.communityUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 transition-colors hover:text-fd-muted-foreground"
           >
-            <span>{footer.qqGroup}</span>
+            <span>{footer.communityLabel}</span>
           </a>
 
           <a

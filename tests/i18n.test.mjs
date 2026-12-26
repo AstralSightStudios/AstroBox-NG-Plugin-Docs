@@ -10,6 +10,7 @@ import {
   localizePath,
   stripLocalePrefix,
 } from "../src/lib/i18n.ts";
+import { getMessages } from "../src/lib/messages.ts";
 
 test("stripLocalePrefix removes locale prefixes and preserves queries/hashes", () => {
   assert.equal(stripLocalePrefix("/"), "/");
@@ -95,4 +96,30 @@ test("search API configures localeMap for both zh-CN and en", () => {
   );
   assert.match(searchRoute, /"zh-CN":\s*\{/);
   assert.match(searchRoute, /en:\s*"english"/);
+});
+
+test("next.config.mjs exposes /discord redirects to the Discord invite", async () => {
+  const redirects = (await nextConfig.redirects?.()) ?? [];
+
+  for (const source of ["/discord", "/en/discord", "/zh-CN/discord"]) {
+    assert.ok(
+      redirects.some(
+        (r) =>
+          r.source === source &&
+          r.destination === "https://discord.gg/P4PcVegAt4" &&
+          r.permanent === false,
+      ),
+      `Missing /discord redirect for ${source}`,
+    );
+  }
+});
+
+test("footer community link uses QQ group in zh-CN and Discord in en", () => {
+  const zhFooter = getMessages("zh-CN").footer;
+  assert.equal(zhFooter.communityLabel, "QQ 群: 1102457938");
+  assert.equal(zhFooter.communityUrl, "https://qm.qq.com/q/AL8Js6khKq");
+
+  const enFooter = getMessages("en").footer;
+  assert.equal(enFooter.communityLabel, "Discord");
+  assert.equal(enFooter.communityUrl, "/discord");
 });

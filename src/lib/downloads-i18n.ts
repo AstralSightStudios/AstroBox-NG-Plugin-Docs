@@ -41,14 +41,30 @@ export interface LocalizedProductData {
   supportedDevices?: LocalizedDeviceSupport[];
 }
 
+export interface ThirdPartyShowcase {
+  desktopLight: string;
+  desktopDark: string;
+  mobileLight: string;
+  mobileDark: string;
+  desktopAlt: string;
+  mobileAlt: string;
+}
+
 export interface LocalizedThirdPartyItem {
   name: string;
+  featured?: boolean;
+  featuredBadge?: string;
+  author?: string;
   description?: string;
+  highlights?: string[];
   version: string;
   hasDownload: boolean;
   hideVersion?: boolean;
   badge: string | null;
   badgeTooltip: string | null;
+  iconLight?: string;
+  iconDark?: string;
+  showcase?: ThirdPartyShowcase;
   sources: LocalizedDownloadSource[];
   docHref?: string;
   docLabel?: string;
@@ -141,7 +157,20 @@ const enThirdPartyDescriptions: Record<string, string> = {
     "Web app powered by AstroBox-Core for connecting to Vela devices and performing device actions right in the browser.",
   "AstroBooox Creator Console":
     "Third-party all-in-one resource upload tool for AstroBox.",
-  OronBox: "Wearable device management software forked from AstroBox-NG.",
+  OronBox:
+    "A VelaOS / ZeppOS wearable device manager partially derived from AstroBox-NG. If your Android version is below our requirements, give this product a try.",
+};
+
+const enThirdPartyHighlights: Record<string, string[]> = {
+  OronBox: ["VelaOS & ZeppOS", "Older Android Friendly", "Flutter Cross-Platform"],
+};
+
+const enThirdPartyFeaturedBadges: Record<string, string> = {
+  生态推荐: "Community Pick",
+};
+
+const enThirdPartyUrls: Record<string, string> = {
+  "https://oronbox.zxor.org/": "https://oronbox.zxor.org/en",
 };
 
 const enThirdPartyBadgeTooltips: Record<string, string> = {
@@ -155,6 +184,7 @@ const enThirdPartyBadgeTooltips: Record<string, string> = {
 
 const enActionLabels: Record<string, string> = {
   前往: "Open",
+  前往官网: "Visit Website",
   下载: "Download",
 };
 
@@ -247,10 +277,21 @@ export function getLocalizedDownloads(locale: Locale): {
     badgeTooltip: sectionBadgeTooltip,
     items: (rawThirdParty.items ?? []).map((item: any) => ({
       name: item.name,
+      featured: Boolean(item.featured),
+      featuredBadge:
+        locale === "en" && item.featuredBadge
+          ? (enThirdPartyFeaturedBadges[item.featuredBadge] ??
+            item.featuredBadge)
+          : item.featuredBadge,
+      author: item.author,
       description:
         locale === "en"
           ? (enThirdPartyDescriptions[item.name] ?? item.description)
           : item.description,
+      highlights:
+        locale === "en" && enThirdPartyHighlights[item.name]
+          ? enThirdPartyHighlights[item.name]
+          : item.highlights,
       version: item.version ?? "",
       hasDownload: Boolean(item.hasDownload),
       hideVersion: item.hideVersion,
@@ -271,9 +312,33 @@ export function getLocalizedDownloads(locale: Locale): {
               ? (enThirdPartyBadgeTooltips[item.badgeTooltip] ??
                 item.badgeTooltip)
               : item.badgeTooltip,
-      sources: (item.sources ?? []).map((source: LocalizedDownloadSource) =>
-        translateSource(source, locale),
-      ),
+      iconLight: item.iconLight,
+      iconDark: item.iconDark,
+      showcase: item.showcase
+        ? locale === "en" && item.name === "OronBox"
+          ? {
+              desktopLight: "/assets/third-party/oronbox/en_purple_light.webp",
+              desktopDark: "/assets/third-party/oronbox/en_purple_dark.webp",
+              mobileLight:
+                "/assets/third-party/oronbox/mobile_en_purple_light.webp",
+              mobileDark:
+                "/assets/third-party/oronbox/mobile_en_purple_dark.webp",
+              desktopAlt: "OronBox desktop UI preview",
+              mobileAlt: "OronBox Android UI preview",
+            }
+          : item.showcase
+        : undefined,
+      sources: (item.sources ?? []).map((source: LocalizedDownloadSource) => {
+        const translated = translateSource(source, locale);
+        if (locale !== "en" || !translated.downloads) return translated;
+        return {
+          ...translated,
+          downloads: translated.downloads.map((d) => ({
+            ...d,
+            href: enThirdPartyUrls[d.href] ?? d.href,
+          })),
+        };
+      }),
       docHref: item.docHref ? localizePath(item.docHref, locale) : undefined,
       docLabel:
         locale === "en" && item.docLabel

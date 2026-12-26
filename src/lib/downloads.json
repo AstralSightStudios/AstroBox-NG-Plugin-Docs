@@ -335,7 +335,46 @@
     "subtitle": "以下作品由第三方社区基于 AstroBox 内核或围绕 AstroBox 社区生态维护制作，与 AstroBox 团队无关。\n我们鼓励开源社区以符合开源协议规定的方式贡献、二创，期待与大家共同构建优质的穿戴设备生态。",
     "items": [
       {
+        "name": "OronBox",
+        "featured": true,
+        "featuredBadge": "生态推荐",
+        "author": "by zxor",
+        "description": "部分衍生自 AstroBox-NG 的 VelaOS / ZeppOS 可穿戴设备管理软件。如果你的安卓版本低于我们所要求的，欢迎试一试这个产品。",
+        "highlights": [
+          "VelaOS & ZeppOS",
+          "支持低版本安卓",
+          "Flutter 跨平台"
+        ],
+        "badge": "第三方",
+        "badgeTooltip": "此版本为第三方社区衍生自 AstroBox-NG 制作，不代表官方团队",
+        "hasDownload": true,
+        "actionLabel": "前往官网",
+        "iconLight": "/assets/third-party/oronbox/icon.svg",
+        "iconDark": "/assets/third-party/oronbox/icon-dark.svg",
+        "showcase": {
+          "desktopLight": "/assets/third-party/oronbox/zh_purple_light.webp",
+          "desktopDark": "/assets/third-party/oronbox/zh_purple_dark.webp",
+          "mobileLight": "/assets/third-party/oronbox/mobile_zh_purple_light.webp",
+          "mobileDark": "/assets/third-party/oronbox/mobile_zh_purple_dark.webp",
+          "desktopAlt": "OronBox 桌面端界面预览",
+          "mobileAlt": "OronBox 安卓移动端界面预览"
+        },
+        "sources": [
+          {
+            "name": "zxor",
+            "downloads": [
+              {
+                "label": "OronBox",
+                "href": "https://oronbox.zxor.org/",
+                "linkLabel": "链接"
+              }
+            ]
+          }
+        ]
+      },
+      {
         "name": "Bandburg",
+        "author": "0.2 Studio & BandBBS Team",
         "description": "基于 AstroBox-Core 的网页应用，支持使用网页连接 Vela 设备并完成一定设备操作。",
         "badge": "第三方",
         "badgeTooltip": "此版本为第三方社区使用 AstroBox 核心维护制作，不代表官方团队",
@@ -358,6 +397,7 @@
       },
       {
         "name": "AstroBooox Creator Console",
+        "author": "Waijade",
         "description": "第三方一站式 AstroBox 资源上传工具。",
         "badge": "第三方",
         "badgeTooltip": "此版本为第三方社区围绕 AstroBox 社区生态维护制作，不代表官方团队",
@@ -370,26 +410,6 @@
               {
                 "label": "AstroBooox Creator Console",
                 "href": "https://astrobooox-ng.waijade.cn/",
-                "linkLabel": "链接"
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "name": "OronBox",
-        "description": "衍生自 AstroBox-NG 的可穿戴设备管理软件。",
-        "badge": "第三方",
-        "badgeTooltip": "此版本为第三方社区衍生自 AstroBox-NG 制作，不代表官方团队",
-        "hasDownload": true,
-        "actionLabel": "前往",
-        "sources": [
-          {
-            "name": "zxor",
-            "downloads": [
-              {
-                "label": "OronBox",
-                "href": "https://oronbox.zxor.org/",
                 "linkLabel": "链接"
               }
             ]

@@ -89,7 +89,7 @@ export function ThirdPartyDownloads() {
             return (
               <div
                 key={item.name}
-                className="group relative overflow-hidden rounded-3xl border border-[#6750A4]/25 bg-gradient-to-br from-[#faf8ff] via-fd-background to-fd-background p-6 shadow-xl shadow-[#6750A4]/10 transition-all duration-300 hover:border-[#6750A4]/45 dark:border-[#D0BCFF]/25 dark:from-[#17151c] dark:via-fd-background dark:to-fd-background dark:shadow-black/50 dark:hover:border-[#D0BCFF]/45 sm:p-8"
+                className="group relative overflow-hidden rounded-3xl border border-[#6750A4]/25 bg-gradient-to-br from-[#faf8ff] via-fd-background to-fd-background p-6 transition-all duration-300 hover:border-[#6750A4]/45 dark:border-[#D0BCFF]/25 dark:from-[#17151c] dark:via-fd-background dark:to-fd-background dark:hover:border-[#D0BCFF]/45 sm:p-8"
               >
                 {/* OronBox Material 3 Expressive subtle backdrop */}
                 <div
@@ -199,7 +199,7 @@ export function ThirdPartyDownloads() {
                         <button
                           type="button"
                           onClick={() => handleClick(item)}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-fd-primary px-5 py-2.5 text-sm font-semibold text-fd-primary-foreground transition-all hover:brightness-110 active:scale-[0.98] dark:!text-[#051327]"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#6750A4] px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-[#5B4594] active:scale-[0.98] dark:bg-[#D0BCFF] dark:text-[#381E72] dark:hover:bg-[#DFD0FF]"
                         >
                           <span>{item.actionLabel ?? copy.download}</span>
                           <CaretRightIcon className="size-4" />

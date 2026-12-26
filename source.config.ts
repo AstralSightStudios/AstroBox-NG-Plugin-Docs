@@ -5,6 +5,7 @@ import { remarkSteps } from 'fumadocs-core/mdx-plugins/remark-steps';
 export const docs = defineDocs({
   dir: "content/docs",
   docs: {
+    async: true,
     schema: pageSchema,
     postprocess: {
       includeProcessedMarkdown: true,
@@ -18,6 +19,7 @@ export const docs = defineDocs({
 export const blog = defineDocs({
   dir: "content/blog",
   docs: {
+    async: true,
     schema: pageSchema.passthrough(),
     postprocess: {
       includeProcessedMarkdown: true,

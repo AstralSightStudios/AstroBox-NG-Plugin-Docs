@@ -58,6 +58,7 @@ const baseRedirects = [
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  ...(process.env.NEXT_OUTPUT_STANDALONE === "1" ? { output: "standalone" } : {}),
   transpilePackages: ["@claralight-design/abweb-navbar"],
   async redirects() {
     return [

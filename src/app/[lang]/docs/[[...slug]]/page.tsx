@@ -97,13 +97,16 @@ export default async function DocPage({
   }
 
   const pageData = page.data as typeof page.data & {
-    body: ComponentType<any>;
     description?: string;
     full?: boolean;
     title?: string;
-    toc?: unknown;
+    load: () => Promise<{
+      body: ComponentType<any>;
+      toc?: unknown;
+    }>;
   };
-  const MDX = pageData.body;
+  const loaded = await pageData.load();
+  const MDX = loaded.body;
   const title = pageData.title ?? siteMeta.title;
   const content = await page.data.getText("processed");
   const slugs = page.slugs.filter(
@@ -133,7 +136,7 @@ export default async function DocPage({
 
   return (
     <DocsPage
-      toc={pageData.toc}
+      toc={loaded.toc}
       full={pageData.full}
       tableOfContent={{ component: <RoundedTableOfContent /> }}
       tableOfContentPopover={{ component: <RoundedTableOfContentPopover /> }}

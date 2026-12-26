@@ -28,6 +28,7 @@ import { useMemo, useRef, useState, isValidElement, cloneElement } from "react";
 import { SidebarSimpleIcon, MagnifyingGlassIcon, PaletteIcon } from "@phosphor-icons/react";
 import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
+import { useTreeContext } from "fumadocs-ui/contexts/tree";
 import { renderTitleNav, useLinkItems } from "fumadocs-ui/layouts/shared";
 import type { Root as PageTreeRoot } from "fumadocs-core/page-tree";
 import type { ReactNode, ComponentProps } from "react";
@@ -444,7 +445,7 @@ function CustomSidebarTabsDropdown({ options, placeholder, ...props }: any) {
 // ============================
 
 export interface CustomSidebarProps {
-  tree: PageTreeRoot;
+  tree?: PageTreeRoot;
   sidebarProps?: {
     footer?: ReactNode;
     banner?: ReactNode;
@@ -486,13 +487,16 @@ export function CustomSidebar({
   tabMode = "auto",
   sidebarTabs,
 }: CustomSidebarProps) {
+  const { full: contextTree } = useTreeContext();
+  const resolvedTree = tree ?? contextTree;
+
   const rawTabs = useMemo(() => {
     if (Array.isArray(sidebarTabs)) return sidebarTabs;
     if (typeof sidebarTabs === "object" && sidebarTabs !== null)
-      return getSidebarTabs(tree, sidebarTabs);
-    if (sidebarTabs !== false) return getSidebarTabs(tree, { transform: (option) => option });
+      return getSidebarTabs(resolvedTree, sidebarTabs);
+    if (sidebarTabs !== false) return getSidebarTabs(resolvedTree, { transform: (option) => option });
     return [];
-  }, [tree, sidebarTabs]);
+  }, [resolvedTree, sidebarTabs]);
 
   const tabs = useMemo(() => {
     return rawTabs.map((tab: any) => {

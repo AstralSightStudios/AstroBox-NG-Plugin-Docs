@@ -38,7 +38,6 @@ export default async function Layout({
         defaultOpenLevel: 1,
         component: (
           <CustomSidebar
-            tree={tree}
             nav={options.nav}
             githubUrl={options.githubUrl}
             links={[]}

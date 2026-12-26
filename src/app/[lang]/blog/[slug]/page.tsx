@@ -95,11 +95,14 @@ export default async function BlogPostPage({
   }
 
   const data = page.data as unknown as BlogFrontmatter & {
-    body: ComponentType<any>;
-    toc?: TOCItemType[];
+    load: () => Promise<{
+      body: ComponentType<any>;
+      toc?: TOCItemType[];
+    }>;
     getText?: (type: "raw" | "processed") => Promise<string>;
   };
-  const MDX = data.body;
+  const loaded = await data.load();
+  const MDX = loaded.body;
   const tags = data.tags ?? [];
 
   const allItems = sortBlogItems(blogSource.getPages(locale).map(toBlogListItem));
@@ -230,7 +233,7 @@ export default async function BlogPostPage({
             )}
           </div>
 
-          <BlogToc toc={data.toc ?? []} />
+          <BlogToc toc={loaded.toc ?? []} />
         </div>
       </div>
       <Footer />

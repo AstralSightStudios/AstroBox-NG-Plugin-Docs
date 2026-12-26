@@ -220,7 +220,7 @@ export function ThirdPartyDownloads() {
                   {/* Right: Dual-Device Official Screenshots */}
                   {item.showcase && (
                     <div className="relative mx-auto w-full max-w-[440px] pb-4 pr-3 sm:pb-6 sm:pr-5">
-                      <div className="overflow-hidden rounded-2xl border border-black/12 bg-fd-background shadow-xl transition-transform duration-300 ease-out group-hover:-translate-y-1 dark:border-white/14">
+                      <div className="overflow-hidden rounded-2xl border border-black/12 bg-fd-background transition-transform duration-300 ease-out group-hover:-translate-y-1 dark:border-white/14">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={item.showcase.desktopLight}
@@ -237,7 +237,7 @@ export function ThirdPartyDownloads() {
                         />
                       </div>
 
-                      <div className="absolute bottom-0 right-0 w-[29%] min-w-[92px] max-w-[126px] overflow-hidden rounded-2xl border-2 border-[#6750A4]/30 bg-fd-background shadow-2xl transition-transform duration-300 ease-out group-hover:-translate-x-1 group-hover:-translate-y-1.5 group-hover:scale-[1.02] dark:border-[#D0BCFF]/35">
+                      <div className="absolute bottom-0 right-0 w-[29%] min-w-[92px] max-w-[126px] overflow-hidden rounded-2xl border-2 border-[#6750A4]/30 bg-fd-background transition-transform duration-300 ease-out group-hover:-translate-x-1 group-hover:-translate-y-1.5 group-hover:scale-[1.02] dark:border-[#D0BCFF]/35">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={item.showcase.mobileLight}

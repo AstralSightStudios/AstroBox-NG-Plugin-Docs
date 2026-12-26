@@ -79,6 +79,11 @@ const mobileIconButtonStyle: CSSProperties = {
   transition: "transform 0.15s ease, background 0.2s ease, color 0.2s ease",
   padding: 0,
 };
+const mobileToolButtonStyle: CSSProperties = {
+  ...mobileIconButtonStyle,
+  width: "36px",
+  height: "36px",
+};
 
 type ExtendedNavHeaderProps = ComponentProps<typeof BaseNavHeader> & {
   showMobileMenuButton?: boolean;
@@ -270,15 +275,15 @@ export function FumadocsNavbar() {
         </span>
       }
       leftSlotMobile={
-        <span className="inline-flex shrink-0 items-center">
+        <span className="inline-flex shrink-0 items-center gap-0.5">
           <LanguageSwitcher
             variant="navbar-mobile"
             className={mobileIconButtonClassName}
-            style={mobileIconButtonStyle}
+            style={mobileToolButtonStyle}
           />
           <FumadocsSearchToggle
             className={mobileIconButtonClassName}
-            style={mobileIconButtonStyle}
+            style={mobileToolButtonStyle}
           />
         </span>
       }

@@ -73,7 +73,8 @@ export function LanguageSwitcher({
         aria-label={text.chooseLanguage || messages.nav.switchLanguage}
         data-ab-mobile-icon-button=""
         className={cn(
-          "inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-fd-foreground/10 active:scale-90",
+          "inline-flex items-center justify-center rounded-full transition-colors hover:bg-fd-foreground/10 active:scale-90",
+          !style?.width && "size-9",
           className,
         )}
         style={style}

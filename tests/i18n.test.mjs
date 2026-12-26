@@ -4,7 +4,9 @@ import { test } from "node:test";
 import nextConfig from "../next.config.mjs";
 import {
   buildSwitchedPath,
+  detectPreferredLocale,
   getLocaleFromPathname,
+  isBotUserAgent,
   localizePath,
   stripLocalePrefix,
 } from "../src/lib/i18n.ts";
@@ -39,6 +41,30 @@ test("buildSwitchedPath and getLocaleFromPathname switch cleanly between locales
   assert.equal(buildSwitchedPath("/en/docs/usage", "zh-CN"), "/docs/usage");
   assert.equal(buildSwitchedPath("/", "en"), "/en");
   assert.equal(buildSwitchedPath("/en", "zh-CN"), "/");
+});
+
+test("detectPreferredLocale parses Accept-Language headers with q-weights accurately", () => {
+  assert.equal(detectPreferredLocale("en-US,en;q=0.9"), "en");
+  assert.equal(detectPreferredLocale("en-GB,zh-CN;q=0.8,zh;q=0.7"), "en");
+  assert.equal(detectPreferredLocale("zh-CN,zh;q=0.9,en;q=0.8"), "zh-CN");
+  assert.equal(detectPreferredLocale("zh-TW,en;q=0.8"), "zh-CN");
+  assert.equal(detectPreferredLocale("fr-FR,en;q=0.7"), "en");
+  assert.equal(detectPreferredLocale("ja-JP,ko;q=0.8"), "zh-CN");
+  assert.equal(detectPreferredLocale("en;q=0,zh-CN;q=0.5"), "zh-CN");
+  assert.equal(detectPreferredLocale(""), "zh-CN");
+  assert.equal(detectPreferredLocale(null), "zh-CN");
+});
+
+test("isBotUserAgent identifies crawlers without blocking normal browsers", () => {
+  assert.equal(isBotUserAgent("Googlebot/2.1 (+http://www.google.com/bot.html)"), true);
+  assert.equal(isBotUserAgent("Mozilla/5.0 (compatible; Baiduspider/2.0)"), true);
+  assert.equal(
+    isBotUserAgent(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    ),
+    false,
+  );
+  assert.equal(isBotUserAgent(null), false);
 });
 
 test("next.config.mjs mirrors permanent redirects under /en", async () => {

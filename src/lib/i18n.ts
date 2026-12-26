@@ -10,6 +10,59 @@ export const i18n = defineI18n({
 
 export type Locale = (typeof i18n.languages)[number];
 
+export const LOCALE_COOKIE_NAME = "FD_LOCALE";
+export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+const BOT_USER_AGENT_RE =
+  /bot|crawl|spider|slurp|mediapartners|bingpreview|facebookexternalhit|twitterbot|whatsapp|telegrambot|slackbot|discordbot|headless|lighthouse/i;
+
+export function isBotUserAgent(userAgent?: string | null): boolean {
+  return Boolean(userAgent && BOT_USER_AGENT_RE.test(userAgent));
+}
+
+export function detectPreferredLocale(acceptLanguage?: string | null): Locale {
+  if (!acceptLanguage) return "zh-CN";
+
+  const candidates: Array<{ tag: string; q: number; index: number }> = [];
+  const parts = acceptLanguage.split(",");
+
+  for (let i = 0; i < parts.length; i++) {
+    const raw = parts[i]?.trim();
+    if (!raw) continue;
+
+    const segments = raw.split(";");
+    const tag = segments[0]?.trim().toLowerCase() ?? "";
+    if (!tag) continue;
+
+    let q = 1.0;
+    let validQ = true;
+    for (let j = 1; j < segments.length; j++) {
+      const param = segments[j]?.trim().toLowerCase();
+      if (param?.startsWith("q=")) {
+        const parsed = Number.parseFloat(param.slice(2));
+        if (Number.isNaN(parsed) || parsed < 0 || parsed > 1) {
+          validQ = false;
+        } else {
+          q = parsed;
+        }
+        break;
+      }
+    }
+
+    if (!validQ || q <= 0) continue;
+    candidates.push({ tag, q, index: i });
+  }
+
+  candidates.sort((a, b) => b.q - a.q || a.index - b.index);
+
+  for (const { tag } of candidates) {
+    if (tag === "zh" || tag.startsWith("zh-")) return "zh-CN";
+    if (tag === "en" || tag.startsWith("en-")) return "en";
+  }
+
+  return "zh-CN";
+}
+
 export function isLocale(value?: string | null): value is Locale {
   return value === "zh-CN" || value === "en";
 }

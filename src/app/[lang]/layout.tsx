@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { I18nRootProvider } from "@/components/i18n-root-provider";
-import { i18n, isLocale, localizePath } from "@/lib/i18n";
+import { i18n, isLocale, localizePath, LOCALE_COOKIE_NAME } from "@/lib/i18n";
 import {
   getSiteMeta,
   siteBrandName,
@@ -114,6 +114,13 @@ export default async function Layout({
           }
         `}</style>
         <meta name="theme-color" content="#1781ff" />
+        {lang === "zh-CN" && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){try{var ua=navigator.userAgent||"";if(/bot|crawl|spider|slurp|mediapartners|bingpreview|facebookexternalhit|twitterbot|whatsapp|telegrambot|slackbot|discordbot|headless|lighthouse/i.test(ua))return;var p=location.pathname||"/";if(p==="/en"||p.indexOf("/en/")===0)return;if(p==="/zh-CN"||p==="/zh-CN/")p="/";else if(p.indexOf("/zh-CN/")===0)p=p.slice(6);var m=document.cookie.match(/(?:^|;\\s*)${LOCALE_COOKIE_NAME}=([^;]+)/);var c=m?decodeURIComponent(m[1]):"";if(c==="zh-CN")return;var toEn=c==="en";if(!toEn){var ls=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||""];for(var i=0;i<ls.length;i++){var l=String(ls[i]||"").toLowerCase();if(!l)continue;if(l==="zh"||l.indexOf("zh-")===0)break;if(l==="en"||l.indexOf("en-")===0){toEn=true;break;}}}if(toEn){var target=p==="/"?"/en":"/en"+p;location.replace(target+location.search+location.hash);}}catch(e){}})();`,
+            }}
+          />
+        )}
         <script
           type="text/javascript"
           dangerouslySetInnerHTML={{

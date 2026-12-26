@@ -17,64 +17,86 @@ import { ThirdPartyDownloads } from "@/components/third-party-downloads";
 import { Footer } from "@/components/footer";
 import { blogSource } from "@/lib/blog-source";
 import { getFeaturedBlogItems, toBlogListItem } from "@/lib/blog-utils";
-import {
-  siteDescription,
-  siteKeywords,
-  siteTitle,
-} from "@/lib/site-config";
+import { localizePath, resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
+import { getSiteMeta } from "@/lib/site-config";
 
-export const metadata: Metadata = {
-  title: siteTitle,
-  description: siteDescription,
-  keywords: siteKeywords,
-  alternates: {
-    canonical: "/",
-  },
-  openGraph: {
-    type: "website",
-    url: "/",
-    title: siteTitle,
-    description: siteDescription,
-    siteName: siteTitle,
-  },
-  twitter: {
-    card: "summary",
-    title: siteTitle,
-    description: siteDescription,
-  },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
+  const { lang } = await params;
+  const locale = resolveLocale(lang);
+  const meta = getSiteMeta(locale);
+  const canonical = localizePath("/", locale);
 
-const docEntries = [
-  {
-    title: "使用教程",
-    desc: "AstroBox 软件安装、多平台设备连接与基础功能使用指南。",
-    icon: BookOpenIcon,
-    href: "/docs/usage",
-  },
-  {
-    title: "插件开发文档",
-    desc: "探索基于 WIT + WASI 的多语言、原生级插件开发与极速分发。",
-    icon: PlugIcon,
-    href: "/docs/plugin-development",
-  },
-  {
-    title: "创作者工具使用文档",
-    desc: "学习表盘、快应用等第三方资源的上传、发布，以及接入外部平台实现资源售卖的全流程。",
-    icon: MagicWandIcon,
-    href: "/docs/creator-tools",
-  },
-];
+  return {
+    title: meta.title,
+    description: meta.description,
+    keywords: meta.keywords,
+    alternates: {
+      canonical,
+      languages: {
+        "zh-CN": "/",
+        en: "/en",
+      },
+    },
+    openGraph: {
+      type: "website",
+      locale: meta.ogLocale,
+      url: canonical,
+      title: meta.title,
+      description: meta.description,
+      siteName: meta.title,
+    },
+    twitter: {
+      card: "summary",
+      title: meta.title,
+      description: meta.description,
+    },
+  };
+}
 
-export default function HomePage() {
+export default async function HomePage({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}) {
+  const { lang } = await params;
+  const locale = resolveLocale(lang);
+  const { home } = getMessages(locale);
+
+  const docEntries = [
+    {
+      title: home.entries.usage.title,
+      desc: home.entries.usage.desc,
+      icon: BookOpenIcon,
+      href: localizePath("/docs/usage", locale),
+    },
+    {
+      title: home.entries.plugin.title,
+      desc: home.entries.plugin.desc,
+      icon: PlugIcon,
+      href: localizePath("/docs/plugin-development", locale),
+    },
+    {
+      title: home.entries.creator.title,
+      desc: home.entries.creator.desc,
+      icon: MagicWandIcon,
+      href: localizePath("/docs/creator-tools", locale),
+    },
+  ];
+
   const featuredPosts = getFeaturedBlogItems(
-    blogSource.getPages().map(toBlogListItem),
-    ["/blog/2p2p5", "/blog/2p1", "/blog/2p0"],
+    blogSource.getPages(locale).map(toBlogListItem),
+    ["2p2p5", "2p1", "2p0"].map((slug) => localizePath(`/blog/${slug}`, locale)),
   );
 
   return (
     <>
       <HomeLayout
-        {...baseOptions()}
+        {...baseOptions({ locale })}
         searchToggle={{ enabled: true }}
         className="bg-fd-background"
       >
@@ -85,49 +107,44 @@ export default function HomePage() {
             <div className="relative z-10 flex max-w-7xl flex-col items-center">
               {/* App Store 上线通知 */}
               <a
-                href="https://apps.apple.com/cn/app/astrobox-%E6%AC%A1%E4%B8%96%E4%BB%A3%E7%A9%BF%E6%88%B4%E8%AE%BE%E5%A4%87%E5%B7%A5%E5%85%B7%E7%AE%B1/id6785374105"
+                href={home.appStoreHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mb-6 inline-flex items-center gap-3 rounded-full bg-blue-100/80 px-4 py-2 text-sm text-fd-primary transition-all hover:bg-blue-200/80 dark:bg-fd-primary/10 dark:hover:bg-fd-primary/15"
               >
-                <span className="font-regular">AstroBox 现已上线 AppStore</span>
+                <span className="font-regular">{home.appStoreBanner}</span>
                 <span className="inline-flex items-center gap-1 font-semibold">
-                  前往下载
+                  {home.appStoreCta}
                   <ArrowRight weight="bold" className="size-3.5" />
                 </span>
               </a>
 
               {/* 大标题与打字机效果 */}
               <h1 className="text-4xl font-semibold tracking-tight text-fd-foreground leading-[1.25] sm:text-5xl md:text-6xl">
-                <span className="block md:inline">AstroBox 是</span>{" "}
+                <span className="block md:inline">{home.heroPrefix}</span>{" "}
                 <span
                   className="hero-typing-wrapper block md:inline"
                   style={{ minHeight: "1.25em" }}
                 >
                   <HeroTyping
-                    words={[
-                      "业界领先的",
-                      "高扩展性的",
-                      "跨平台的",
-                      "由 Rust 驱动的",
-                    ]}
+                    words={home.heroTypingWords}
                     className="text-fd-primary"
                   />
                 </span>
                 <br className="hidden md:block" />
                 <span className="hero-bottom-line block md:inline">
-                  穿戴设备第三方工具箱
+                  {home.heroSuffix}
                 </span>
               </h1>
 
               {/* CTA 按钮 */}
               <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
                 <Link
-                  href="/docs/usage"
+                  href={localizePath("/docs/usage", locale)}
                   className="group inline-flex items-center justify-center rounded-full border border-transparent bg-fd-primary px-6 py-3 text-sm font-medium text-fd-primary-foreground transition-all hover:brightness-110"
                 >
                   <span className="flex items-center gap-2">
-                    从此开始
+                    {home.getStarted}
                     <ArrowRight
                       weight="bold"
                       className="size-4 transition-transform group-hover:translate-x-1"
@@ -140,7 +157,7 @@ export default function HomePage() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center rounded-full border border-fd-border bg-fd-secondary px-6 py-3 text-sm font-medium text-fd-secondary-foreground transition-all hover:brightness-95"
                 >
-                  产品官网
+                  {home.officialWebsite}
                 </a>
                 <a
                   href="https://xykong-technology.feishu.cn/share/base/form/shrcnZScNiXcdtK7xhoDo4Fwysd"
@@ -148,7 +165,7 @@ export default function HomePage() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center rounded-full border border-fd-border bg-fd-secondary px-6 py-3 text-sm font-medium text-fd-secondary-foreground transition-all hover:brightness-95"
                 >
-                  反馈问卷
+                  {home.feedbackForm}
                 </a>
               </div>
 
@@ -172,7 +189,7 @@ export default function HomePage() {
                         {entry.desc}
                       </p>
                       <div className="mt-6 flex items-center text-sm font-medium text-fd-primary opacity-80 transition-opacity group-hover:opacity-100">
-                        浏览文档{" "}
+                        {home.browseDocs}{" "}
                         <CaretRightIcon className="ml-1 size-4 transition-transform group-hover:translate-x-1" />
                       </div>
                     </Link>
@@ -190,7 +207,7 @@ export default function HomePage() {
           {/* 最新博客 */}
           <section className="mx-auto mt-16 w-full max-w-5xl px-4 sm:px-6 md:mt-24">
             <h2 className="mb-8 text-center text-3xl font-semibold tracking-tight text-fd-foreground">
-              最新博客
+              {home.latestBlog}
             </h2>
 
             {featuredPosts.length > 0 ? (
@@ -232,17 +249,15 @@ export default function HomePage() {
                 ))}
               </div>
             ) : (
-              <p className="text-fd-muted-foreground">
-                暂无博客文章，敬请期待。
-              </p>
+              <p className="text-fd-muted-foreground">{home.emptyBlogs}</p>
             )}
 
             <div className="mt-8 flex justify-center">
               <Link
-                href="/blog"
+                href={localizePath("/blog", locale)}
                 className="inline-flex items-center text-sm tracking-wide text-fd-foreground transition-colors hover:text-fd-primary"
               >
-                全部博客 <CaretRightIcon className="ml-0.5 size-4" />
+                {home.allBlogs} <CaretRightIcon className="ml-0.5 size-4" />
               </Link>
             </div>
           </section>

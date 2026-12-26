@@ -24,9 +24,9 @@ import { createPageTreeRenderer } from "fumadocs-ui/components/sidebar/page-tree
 import { ScrollArea, ScrollViewport } from "fumadocs-ui/components/ui/scroll-area";
 import { LinkItem } from "fumadocs-ui/utils/link-item";
 import { getSidebarTabs } from "fumadocs-ui/components/sidebar/tabs/index";
-import { useMemo, useRef, useState, Fragment, isValidElement, cloneElement } from "react";
-import { SidebarSimpleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { PaletteIcon } from "@phosphor-icons/react";
+import { useMemo, useRef, useState, isValidElement, cloneElement } from "react";
+import { SidebarSimpleIcon, MagnifyingGlassIcon, PaletteIcon } from "@phosphor-icons/react";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
 import { renderTitleNav, useLinkItems } from "fumadocs-ui/layouts/shared";
 import type { Root as PageTreeRoot } from "fumadocs-core/page-tree";
@@ -36,10 +36,13 @@ import { usePathname } from "fumadocs-core/framework";
 import Link from "fumadocs-core/link";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "fumadocs-ui/components/ui/popover";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { resolveLocale, stripLocalePrefix } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 function getSectionFromUrl(url: string | undefined): string | undefined {
   if (!url) return undefined;
-  const path = url.replace(/^\/(?:docs\/)?/, "");
+  const path = stripLocalePrefix(url).replace(/^\/(?:docs\/)?/, "");
   const [dir] = path.split("/", 1);
   if (!dir) return undefined;
   switch (dir) {
@@ -120,12 +123,10 @@ function CustomSidebarItem({ className, style, children, ...props }: ComponentPr
 function CustomSidebarFolderTrigger({ className, style, ...props }: ComponentProps<typeof SidebarFolderTrigger>) {
   const folder = useFolder();
   const depth = folder?.depth ?? 0;
-  const collapsible = folder?.collapsible ?? false;
   return (
     <SidebarFolderTrigger
       className={cn(
         "relative flex flex-row items-center gap-2 rounded-lg p-2 text-start text-fd-muted-foreground wrap-anywhere [&_svg]:size-4 [&_svg]:shrink-0 w-full transition-colors hover:bg-fd-accent/50 hover:text-fd-accent-foreground/80 hover:transition-none",
-        collapsible ? null : null,
         className
       )}
       style={{ paddingInlineStart: getItemOffset(depth - 1), ...style }}
@@ -196,6 +197,8 @@ function CustomLargeSearchToggle({
   ...props
 }: { hideIfDisabled?: boolean; className?: string } & ComponentProps<"button">) {
   const { enabled, hotKey, setOpenSearch } = useSearchContext();
+  const { locale, text } = useI18n();
+  const messages = getMessages(resolveLocale(locale));
 
   if (hideIfDisabled && !enabled) return null;
 
@@ -211,7 +214,7 @@ function CustomLargeSearchToggle({
       onClick={() => setOpenSearch(true)}
     >
       <MagnifyingGlassIcon className="size-4" weight="bold" />
-      <span>搜索</span>
+      <span>{text.search || messages.nav.search}</span>
       <div className="ms-auto inline-flex gap-0.5">
         {hotKey.map((k, i) => (
           <kbd key={i} className="rounded-md border bg-fd-background px-1.5">
@@ -235,6 +238,8 @@ function CustomSidebarContent({
 }: ComponentProps<"aside"> & { ref?: React.Ref<HTMLElement> }) {
   const ref = useRef<HTMLElement>(null);
   const { setOpenSearch } = useSearchContext();
+  const { locale } = useI18n();
+  const messages = getMessages(resolveLocale(locale));
 
   return (
     <BaseSidebarContent>
@@ -297,7 +302,7 @@ function CustomSidebarContent({
             </SidebarCollapseTrigger>
             <button
               type="button"
-              aria-label="Open Search"
+              aria-label={messages.nav.openSearch}
               data-search=""
               className={cn(
                 buttonVariants({
@@ -373,8 +378,8 @@ function CustomSidebarTabsDropdown({ options, placeholder, ...props }: any) {
       <div className="size-7 shrink-0 empty:hidden">
         {isValidElement(selected.icon)
           ? cloneElement(selected.icon, {
-              className: (selected.icon.props.className || '').replace('md:p-1.5', 'md:p-1')
-            })
+              className: ((selected.icon.props as { className?: string }).className || "").replace("md:p-1.5", "md:p-1"),
+            } as any)
           : selected.icon}
       </div>
       <p className="text-sm font-medium leading-none mt-0.5">{selected.title}</p>
@@ -399,7 +404,7 @@ function CustomSidebarTabsDropdown({ options, placeholder, ...props }: any) {
           const isActive = selected && item.url === selected.url;
           if (!isActive && item.unlisted) return null;
           return (
-              <Link
+            <Link
               href={item.url}
               onClick={onClick}
               {...item.props}
@@ -409,8 +414,6 @@ function CustomSidebarTabsDropdown({ options, placeholder, ...props }: any) {
               )}
               key={item.url}
             >
-              {/* Wrap children in a Fragment so Link receives a single child
-                  instead of an array (avoids React key warnings). */}
               <>
                 <div className="shrink-0 size-9 md:size-9 empty:hidden">
                   {item.icon}
@@ -574,10 +577,11 @@ export function CustomSidebar({
         </div>
         {viewport}
         {(iconLinks.length > 0 ||
+          i18n ||
           themeSwitch?.enabled !== false ||
           footer) && (
           <div className="flex flex-col border-t p-4 pt-2 empty:hidden">
-            <div className="flex text-fd-muted-foreground items-center empty:hidden">
+            <div className="flex text-fd-muted-foreground items-center gap-1 empty:hidden">
               {iconLinks.map((item, i) => (
                 <LinkItem
                   item={item}
@@ -588,6 +592,7 @@ export function CustomSidebar({
                   {item.icon}
                 </LinkItem>
               ))}
+              {i18n && <LanguageSwitcher variant="sidebar" />}
               {themeSwitch.enabled !== false && themeSwitch.component}
             </div>
             {footer}
@@ -616,6 +621,7 @@ export function CustomSidebar({
                 </LinkItem>
               ))}
             </div>
+            {i18n && <LanguageSwitcher variant="sidebar" compact />}
             {themeSwitch.enabled !== false && themeSwitch.component}
             <SidebarTrigger
               className={cn(

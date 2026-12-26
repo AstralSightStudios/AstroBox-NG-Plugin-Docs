@@ -2,8 +2,11 @@
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { ListBox, Select } from "@heroui/react";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
 import devices from "../../../public/assets/canopus/ui-gallery/devices.json";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 import { hasPreviewOptions, PreviewOptions } from "./preview-options";
 import "./preview.css";
 
@@ -53,22 +56,6 @@ const componentsWithDevicePreviews = new Set([
 
 const codePanel = "var(--aeris-panel-background, #191919)";
 
-const previewStyles: Partial<Record<string, ReadonlyArray<readonly [id: string, label: string]>>> = {
-  dialog: [["double", "双按钮"], ["single", "单按钮"]],
-  header: [
-    ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"],
-    ["simple", "Simple"], ["center-simple", "CenterSimple"], ["navigation", "Navigation"], ["large-title", "Large Title"],
-  ],
-  "status-card": [["default", "Default"], ["simple", "Simple"]],
-  "progress-ring": [["determinate", "Determinate"], ["indeterminate", "Indeterminate"]],
-  "text-block": [["standard", "Standard"], ["compact", "Compact"]],
-  "capsule-button": [["regular", "Regular"], ["secondary", "Secondary"], ["primary", "Primary"]],
-  "icon-button": [["neutral", "Neutral"], ["accent", "Accent"]],
-  card: [["chevron", "Chevron"], ["up-down", "UpDown"], ["none", "None"]],
-  "numeric-wheel": [["with-unit", "WithUnit"], ["number-only", "NumberOnly"]],
-  "confirmation-overlay": [["simple", "Simple"], ["complex", "Complex"], ["primary-soft", "PrimarySoft"], ["primary", "Primary"]],
-};
-
 const largeTitleLayouts = [
   { id: "top", label: "2 Buttons" },
   { id: "left", label: "Right" },
@@ -89,6 +76,33 @@ export function AerisPreview({
   buttonTheme?: "glass" | "flat";
   children?: ReactNode;
 }) {
+  const { locale } = useI18n();
+  const { aeris: copy } = getMessages(resolveLocale(locale));
+
+  const previewStyles = useMemo<
+    Partial<Record<string, ReadonlyArray<readonly [id: string, label: string]>>>
+  >(
+    () => ({
+      dialog: [
+        ["double", copy.dialogDouble],
+        ["single", copy.dialogSingle],
+      ],
+      header: [
+        ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"],
+        ["simple", "Simple"], ["center-simple", "CenterSimple"], ["navigation", "Navigation"], ["large-title", "Large Title"],
+      ],
+      "status-card": [["default", "Default"], ["simple", "Simple"]],
+      "progress-ring": [["determinate", "Determinate"], ["indeterminate", "Indeterminate"]],
+      "text-block": [["standard", "Standard"], ["compact", "Compact"]],
+      "capsule-button": [["regular", "Regular"], ["secondary", "Secondary"], ["primary", "Primary"]],
+      "icon-button": [["neutral", "Neutral"], ["accent", "Accent"]],
+      card: [["chevron", "Chevron"], ["up-down", "UpDown"], ["none", "None"]],
+      "numeric-wheel": [["with-unit", "WithUnit"], ["number-only", "NumberOnly"]],
+      "confirmation-overlay": [["simple", "Simple"], ["complex", "Complex"], ["primary-soft", "PrimarySoft"], ["primary", "Primary"]],
+    }),
+    [copy.dialogDouble, copy.dialogSingle],
+  );
+
   const preferredDevice = useSyncExternalStore(subscribeToDevice, readDevice, () => defaultDevice);
   const [crop, setCrop] = useState<{ frame: string; height: number }>();
   const [settings, setSettings] = useState<{ option: number; color?: string; firstStage?: number; firstTap?: string }>();
@@ -106,6 +120,7 @@ export function AerisPreview({
   const isGallery = component === "gallery";
   const hasDevicePreview = Boolean(styles) || componentsWithDevicePreviews.has(component);
   const device = hasDevicePreview ? preferredDevice : defaultDevice;
+  const deviceDisplayName = copy.deviceNames[device.id] ?? device.name;
   const previewContentWidth = device.safeWidth - 8;
   const maxWheelColumns = previewContentWidth >= 3 * 72 ? 3 : 2;
   const variant = styles?.[activeStyle]?.[0];
@@ -161,7 +176,6 @@ export function AerisPreview({
   }, [device.height, frameKey]);
 
   useEffect(() => {
-    // The preview can finish loading before hydration attaches the load handler.
     readCropHeight();
   }, [readCropHeight]);
 
@@ -214,7 +228,7 @@ export function AerisPreview({
         ref={iframe}
         className="block h-auto w-full max-w-full border-0"
         style={{ aspectRatio: `${device.width} / ${frameHeight}` }}
-        title={[title, device.name, styles?.[activeStyle]?.[1]].filter(Boolean).join(" · ")}
+        title={[title, deviceDisplayName, styles?.[activeStyle]?.[1]].filter(Boolean).join(" · ")}
         width={device.width}
         height={frameHeight}
         src={frameSource}
@@ -230,31 +244,34 @@ export function AerisPreview({
       className={`aeris-preview-controls dark not-prose rounded-xl border border-fd-border bg-[var(--aeris-panel-background,#191919)] text-fd-foreground [color-scheme:dark]`}>
       {hasDevicePreview && (
         <div className="flex min-w-0 items-stretch border-b border-fd-border">
-          <Select aria-label="预览设备"
+          <Select aria-label={copy.previewDeviceLabel}
             className={`max-w-[55%] shrink-0${styles ? " border-e border-fd-border" : ""}`}
             value={device.id} onChange={(value) => {
               const selected = devices.find(({ id }) => id === value);
               if (selected && selected !== device) saveDevice(selected);
             }}>
-            <Select.Trigger aria-label="预览设备"
+            <Select.Trigger aria-label={copy.previewDeviceLabel}
               className="h-full! min-h-10! min-w-0! rounded-none! border-0! bg-transparent! pe-8! ps-3! font-semibold shadow-none! focus-visible:outline-offset-[-2px]!">
               <Select.Value className="min-w-0 truncate text-sm" />
               <Select.Indicator />
             </Select.Trigger>
             <Select.Popover className="aeris-preview-popover dark" data-theme="dark" placement="bottom start">
               <ListBox>
-                {devices.map(({ id, name }) => (
-                  <ListBox.Item key={id} id={id} textValue={name}>
-                    {name}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                ))}
+                {devices.map(({ id, name }) => {
+                  const label = copy.deviceNames[id] ?? name;
+                  return (
+                    <ListBox.Item key={id} id={id} textValue={label}>
+                      {label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  );
+                })}
               </ListBox>
             </Select.Popover>
           </Select>
 
           {styles && (
-            <div ref={tabs} role="tablist" aria-label="预览样式"
+            <div ref={tabs} role="tablist" aria-label={copy.previewStyleLabel}
               className="flex min-w-0 flex-1 gap-1 overflow-x-auto px-2 pt-2">
               {styles.map(([id, label], index) => {
                 const selected = index === activeStyle;
@@ -269,14 +286,14 @@ export function AerisPreview({
                       {label}
                     </button>
                     {id === "large-title" && (
-                      <Select aria-label="大标题按钮组合" value={largeTitleLayout} onChange={(value) => {
+                      <Select aria-label={copy.largeTitleLayoutLabel} value={largeTitleLayout} onChange={(value) => {
                         const layout = largeTitleLayouts.find(({ id }) => id === value);
                         if (layout) {
                           setLargeTitleLayout(layout.id);
                           activateStyle(index);
                         }
                       }}>
-                        <Select.Trigger aria-label="大标题按钮组合"
+                        <Select.Trigger aria-label={copy.largeTitleLayoutLabel}
                           className="h-full! min-h-0! w-7! min-w-0! justify-center! rounded-none! border-0! bg-transparent! px-0! pb-0.5! shadow-none!">
                           <Select.Indicator />
                         </Select.Trigger>
@@ -313,7 +330,7 @@ export function AerisPreview({
               <input type="checkbox" checked={showStatusDisclosure}
                 onChange={(event) => setShowStatusDisclosure(event.target.checked)}
                 className="size-4 accent-white" />
-              显示尾部箭头
+              {copy.showStatusDisclosure}
             </label>
           </div>
         )}
@@ -346,7 +363,7 @@ export function AerisPreview({
                 onClick={() => setCodeOpen(true)}
                 className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-fd-border bg-fd-background/95 px-4 py-1.5 text-sm font-medium text-fd-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground"
               >
-                展开代码
+                {copy.expandCode}
                 <ChevronDown className="size-4" />
               </button>
             </div>
@@ -359,7 +376,7 @@ export function AerisPreview({
                 onClick={() => setCodeOpen(false)}
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground"
               >
-                收起代码
+                {copy.collapseCode}
                 <ChevronUp className="size-4" />
               </button>
             </div>

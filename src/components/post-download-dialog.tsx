@@ -3,6 +3,9 @@
 import { useEffect } from "react";
 import { BookOpenIcon, XIcon } from "@phosphor-icons/react";
 import Link from "next/link";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { localizePath, resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 interface PostDownloadDialogProps {
   isOpen: boolean;
@@ -14,9 +17,15 @@ interface PostDownloadDialogProps {
 export function PostDownloadDialog({
   isOpen,
   onClose,
-  docHref = "/docs/usage",
-  docLabel = "查看使用教程",
+  docHref,
+  docLabel,
 }: PostDownloadDialogProps) {
+  const { locale } = useI18n();
+  const resolvedLocale = resolveLocale(locale);
+  const { downloads: copy } = getMessages(resolvedLocale);
+  const resolvedHref = localizePath(docHref ?? "/docs/usage", resolvedLocale);
+  const resolvedLabel = docLabel ?? copy.defaultDocLabel;
+
   useEffect(() => {
     if (!isOpen) return;
     const handleEsc = (e: KeyboardEvent) => {
@@ -47,7 +56,7 @@ export function PostDownloadDialog({
         <button
           onClick={onClose}
           className="absolute right-4 top-4 inline-flex items-center justify-center rounded-md p-1 text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-foreground"
-          aria-label="关闭"
+          aria-label={copy.close}
         >
           <XIcon className="size-4" />
         </button>
@@ -59,23 +68,23 @@ export function PostDownloadDialog({
 
         {/* 标题 */}
         <h3 className="mt-4 text-center text-lg font-semibold text-fd-foreground">
-          下载已开始
+          {copy.postDownloadTitle}
         </h3>
 
         {/* 说明 */}
         <p className="mt-2 text-center text-sm leading-relaxed text-fd-muted-foreground">
-          文件正在下载中。如需了解安装和配置步骤，可以查看对应的使用教程。
+          {copy.postDownloadDescription}
         </p>
 
         {/* 居中的跳转按钮 */}
         <div className="mt-6 flex justify-center">
           <Link
-            href={docHref}
+            href={resolvedHref}
             onClick={onClose}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-fd-primary px-6 py-2.5 text-sm font-medium text-fd-primary-foreground transition-colors hover:bg-fd-primary/90"
           >
             <BookOpenIcon className="size-4" />
-            {docLabel}
+            {resolvedLabel}
           </Link>
         </div>
 
@@ -85,7 +94,7 @@ export function PostDownloadDialog({
             onClick={onClose}
             className="text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
           >
-            稍后再说
+            {copy.maybeLater}
           </button>
         </div>
       </div>

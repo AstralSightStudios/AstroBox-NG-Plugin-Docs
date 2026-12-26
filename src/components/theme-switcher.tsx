@@ -3,9 +3,12 @@
 import { CheckIcon, GearSixIcon, MoonIcon, SunIcon, CaretUpDownIcon } from "@phosphor-icons/react";
 import { buttonVariants } from "fumadocs-ui/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "fumadocs-ui/components/ui/popover";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { useTheme } from "next-themes";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { applyThemeTransition } from "@/components/theme-transition";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 type ThemeMode = "light-dark" | "light-dark-system";
 type ThemeSwitcherVariant = "slider" | "dropdown";
@@ -23,16 +26,6 @@ type ThemeOption = {
   shortLabel: string;
   icon: typeof SunIcon;
 };
-
-const themeOptions: ThemeOption[] = [
-  { key: "light", label: "浅色模式", shortLabel: "浅色", icon: SunIcon },
-  { key: "dark", label: "深色模式", shortLabel: "深色", icon: MoonIcon },
-  { key: "system", label: "跟随系统", shortLabel: "系统", icon: GearSixIcon },
-];
-
-function getVisibleOptions(mode: ThemeMode) {
-  return mode === "light-dark" ? themeOptions.filter((item) => item.key !== "system") : themeOptions;
-}
 
 function isThemeKey(value: string): value is ThemeKey {
   return value === "light" || value === "dark" || value === "system";
@@ -55,6 +48,8 @@ export function ThemeSwitcher({
   mode = "light-dark-system",
   variant = "slider",
 }: ThemeSwitcherProps) {
+  const { locale } = useI18n();
+  const { theme: themeCopy } = getMessages(resolveLocale(locale));
   const { resolvedTheme, setTheme, theme } = useTheme();
   const mounted = useMounted();
   const [open, setOpen] = useState(false);
@@ -63,7 +58,16 @@ export function ThemeSwitcher({
   const indicatorRef = useRef<HTMLDivElement>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const hasInitializedIndicatorRef = useRef(false);
-  const options = useMemo(() => getVisibleOptions(mode), [mode]);
+
+  const options = useMemo<ThemeOption[]>(() => {
+    const all: ThemeOption[] = [
+      { key: "light", label: themeCopy.light, shortLabel: themeCopy.lightShort, icon: SunIcon },
+      { key: "dark", label: themeCopy.dark, shortLabel: themeCopy.darkShort, icon: MoonIcon },
+      { key: "system", label: themeCopy.system, shortLabel: themeCopy.systemShort, icon: GearSixIcon },
+    ];
+    return mode === "light-dark" ? all.filter((item) => item.key !== "system") : all;
+  }, [mode, themeCopy]);
+
   const currentTheme = mounted ? (mode === "light-dark" ? resolvedTheme : theme) : null;
   const displayedTheme =
     variant === "slider" ? (visualTheme ?? currentTheme) : currentTheme;
@@ -146,7 +150,7 @@ export function ThemeSwitcher({
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label="选择主题"
+            aria-label={themeCopy.chooseTheme}
             data-theme-toggle=""
             className={joinClassName(
               buttonVariants({ color: "secondary", size: "sm" }),

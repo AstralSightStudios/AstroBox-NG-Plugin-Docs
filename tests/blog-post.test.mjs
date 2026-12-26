@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const articlePageSource = readFileSync(
-  new URL("../src/app/blog/[slug]/page.tsx", import.meta.url),
+  new URL("../src/app/[lang]/blog/[slug]/page.tsx", import.meta.url),
   "utf8",
 );
 

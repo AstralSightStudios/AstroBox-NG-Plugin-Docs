@@ -1,19 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { CaretRightIcon } from "@phosphor-icons/react";
-import { DownloadDialog, type DownloadSource } from "./download-dialog";
-import { PostDownloadDialog } from "./post-download-dialog";
-import rawDownloads from "@/lib/downloads.json";
-
 import {
+  CaretRightIcon,
   WindowsLogo,
   LinuxLogo,
   AppleLogo,
   AndroidLogo,
   GoogleChromeLogo,
 } from "@phosphor-icons/react";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { DownloadDialog, type DownloadSource } from "./download-dialog";
+import { PostDownloadDialog } from "./post-download-dialog";
 import { MacIcon } from "./mac-icon";
+import { getLocalizedDownloads } from "@/lib/downloads-i18n";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 const iconMap: Record<string, React.FC<{ className?: string }>> = {
   WinIcon: ({ className }) => (
@@ -48,6 +50,7 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
     />
   ),
 };
+
 interface PlatformDownloadButtonProps {
   product?: string;
   platform: string;
@@ -61,11 +64,16 @@ export function PlatformDownloadButton({
   label,
   showPostDialog = true,
 }: PlatformDownloadButtonProps) {
+  const { locale } = useI18n();
+  const resolvedLocale = resolveLocale(locale);
+  const { downloads: copy } = getMessages(resolvedLocale);
+  const { products } = getLocalizedDownloads(resolvedLocale);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [postDialogOpen, setPostDialogOpen] = useState(false);
   const [toast, setToast] = useState<{ show: boolean; message: string }>({ show: false, message: "" });
 
-  const productData = rawDownloads.products.find(
+  const productData = products.find(
     (p) => p.id.toLowerCase() === product.toLowerCase(),
   );
 
@@ -93,13 +101,13 @@ export function PlatformDownloadButton({
     }
   };
 
-  const sources: DownloadSource[] = (platformData as any).sources ?? [];
+  const sources: DownloadSource[] = platformData.sources ?? [];
 
   if (!platformData.hasDownload) {
     return (
       <>
         <button
-          onClick={() => showToast("暂时不可下载")}
+          onClick={() => showToast(copy.temporarilyUnavailable)}
           className="group flex w-full cursor-not-allowed items-center justify-between rounded-2xl border border-fd-border/60 bg-fd-background p-4 text-left opacity-60"
         >
           <div className="flex items-center gap-4">
@@ -144,7 +152,7 @@ export function PlatformDownloadButton({
           </div>
           <div>
             <div className="text-sm font-medium text-fd-foreground">
-              {label ?? `下载 ${platformData.name}`}
+              {label ?? `${copy.download} ${platformData.name}`}
             </div>
             <div className="text-xs text-fd-muted-foreground">
               {platformData.version}
@@ -159,8 +167,8 @@ export function PlatformDownloadButton({
       <DownloadDialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title="即将离开 AstroBox 文档"
-        description="目标页面由第三方提供，请确认链接地址后再继续访问。"
+        title={copy.leavingTitle}
+        description={copy.leavingDescription}
         sources={sources}
         onConfirm={handleConfirm}
       />

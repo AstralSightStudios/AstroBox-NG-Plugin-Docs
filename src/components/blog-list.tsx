@@ -3,13 +3,18 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { collectBlogTags, type BlogListItem } from "@/lib/blog-utils";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 interface BlogListProps {
   posts: BlogListItem[];
 }
 
 export function BlogList({ posts }: BlogListProps) {
+  const { locale } = useI18n();
+  const { blog } = getMessages(resolveLocale(locale));
   const tags = useMemo(() => collectBlogTags(posts), [posts]);
 
   const [activeTag, setActiveTag] = useState<string | null>(null);
@@ -22,7 +27,7 @@ export function BlogList({ posts }: BlogListProps) {
       {tags.length > 0 && (
         <div className="mb-8 flex flex-wrap items-center gap-x-1 gap-y-2">
           <FilterTab active={activeTag === null} onClick={() => setActiveTag(null)}>
-            全部
+            {blog.allTags}
           </FilterTab>
           {tags.map((tag) => (
             <FilterTab

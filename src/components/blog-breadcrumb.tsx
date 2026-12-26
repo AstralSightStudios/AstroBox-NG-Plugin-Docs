@@ -1,4 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 interface BreadcrumbItem {
   label: string;
@@ -6,8 +11,11 @@ interface BreadcrumbItem {
 }
 
 export function BlogBreadcrumb({ items }: { items: BreadcrumbItem[] }) {
+  const { locale } = useI18n();
+  const { blog } = getMessages(resolveLocale(locale));
+
   return (
-    <nav aria-label="面包屑">
+    <nav aria-label={blog.breadcrumbAria}>
       <ol className="flex flex-wrap items-center gap-1.5 text-sm text-fd-muted-foreground">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;

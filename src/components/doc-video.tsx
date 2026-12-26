@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 import {
   closedTransform,
   measureFlip,
@@ -9,24 +12,6 @@ import {
   type FlipGeometry,
 } from "@/lib/video-zoom";
 
-/**
- * Looping, muted animation clip for MDX, with click-to-zoom.
- *
- * Large screen recordings are an order of magnitude smaller as H.264 video than
- * as animated WebP (the WebP animation format has no inter-frame prediction),
- * so demos use this component instead of an <img>.
- *
- * The zoom is a frame-for-frame port of `react-medium-image-zoom` (rmiz), the
- * library behind every image zoom on the site, so a video zooms exactly like a
- * picture does — see `@/lib/video-zoom` for the geometry. Both the clip and the
- * backdrop transition over 300ms with the CSS default `ease` curve, and
- * `prefers-reduced-motion` collapses that to 0.01ms, matching rmiz's stylesheet.
- *
- * Never shown: player chrome, a close button, or a backdrop `::backdrop` fill.
- * Clicking anywhere, or pressing Escape, dismisses the zoom.
- */
-
-/** rmiz uses `transition: transform 0.3s` / `background-color 0.3s`. */
 const DURATION_MS = 300;
 
 export function DocVideo({
@@ -41,6 +26,8 @@ export function DocVideo({
   width?: number;
   height?: number;
 }) {
+  const { locale } = useI18n();
+  const { video: copy } = getMessages(resolveLocale(locale));
   const videoRef = useRef<HTMLVideoElement>(null);
   const zoomRef = useRef<HTMLVideoElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -56,10 +43,8 @@ export function DocVideo({
   const [isOpen, setIsOpen] = useState(false);
   const [isShown, setIsShown] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
-  /** Playhead of the inline clip when it was opened, so the zoomed copy joins mid-loop. */
   const [resumeAt, setResumeAt] = useState(0);
 
-  // keep the inline clip playing while the zoom overlay is closed
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -77,7 +62,7 @@ export function DocVideo({
       const played = video.play();
       if (played && typeof played.catch === "function") {
         played.catch(() => {
-          /* autoplay blocked (e.g. reduced motion); first frame stays visible */
+          /* autoplay blocked */
         });
       }
     };
@@ -108,12 +93,8 @@ export function DocVideo({
     setIsOpen(true);
   };
 
-  // flip to the centred transform on the frame after mount so it animates
   useEffect(() => {
     if (!isOpen) return;
-    // Reading the rect forces the closed transform to be adopted first; without
-    // it the browser can collapse both styles into one recalc and skip the
-    // transition entirely, leaving the clip to pop open instead of zoom.
     void zoomRef.current?.getBoundingClientRect();
     const raf = requestAnimationFrame(() => setIsShown(true));
     return () => cancelAnimationFrame(raf);
@@ -124,8 +105,6 @@ export function DocVideo({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
-    // same scroll lock as rmiz: pinning the width keeps the page from shifting
-    // when the scrollbar disappears, which would invalidate the captured rect
     const previousOverflow = document.body.style.overflow;
     const previousWidth = document.body.style.width;
     const { clientWidth } = document.body;
@@ -152,8 +131,6 @@ export function DocVideo({
       ? "mx-auto block w-[95%] max-w-3xl rounded-xl"
       : "mx-auto block w-4/5 max-w-md rounded-xl sm:w-2/5";
 
-  // identical declaration to rmiz's stylesheet entry for `[data-rmiz-modal-img]`
-  // and `[data-rmiz-modal-overlay]`, including the `ease` timing function
   const transition = `transition duration-[300ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:duration-[0.01ms]`;
 
   return (
@@ -163,7 +140,7 @@ export function DocVideo({
           ref={triggerRef}
           role="button"
           tabIndex={0}
-          aria-label={alt ? `放大：${alt}` : "放大动画"}
+          aria-label={alt ? copy.zoomWithAlt(alt) : copy.zoomFallback}
           onClick={open}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
@@ -194,8 +171,6 @@ export function DocVideo({
                 setIsLandscape(video.videoWidth >= video.videoHeight);
               }
             }}
-            // rmiz hides the inline element while the zoomed copy is painted, so
-            // the two never show through each other on the first frame
             style={{ visibility: isMounted ? "hidden" : undefined }}
             className={videoClass}
           />
@@ -209,10 +184,9 @@ export function DocVideo({
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={alt || "动画预览"}
+            aria-label={alt || copy.previewLabel}
             tabIndex={-1}
             onClick={close}
-            // never swallow clicks while transparent (first frame / closing)
             className={`fixed inset-0 z-50 overflow-hidden outline-none ${
               isShown ? "" : "pointer-events-none"
             }`}
@@ -238,8 +212,6 @@ export function DocVideo({
               disablePictureInPicture
               controlsList="nodownload nofullscreen noremoteplayback"
               onLoadedMetadata={(event) => {
-                // join the loop where the inline clip was, so the zoom does not
-                // restart the recording mid-animation
                 if (resumeAt > 0) event.currentTarget.currentTime = resumeAt;
               }}
               style={{
@@ -253,7 +225,6 @@ export function DocVideo({
                   ? openTransform(flip)
                   : closedTransform(flip),
               }}
-              // rmiz sets `cursor: zoom-out` on the zoomed image; match it
               className={`cursor-zoom-out rounded-xl ${transition}`}
             />
           </div>,

@@ -11,17 +11,17 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// 获取项目根目录
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "..");
 
-// 网站配置
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ?? "https://abox.run"
 ).replace(/\/+$/, "");
 
-// 页面类型优先级配置
+const LOCALES = ["zh-CN", "en"] as const;
+type Locale = (typeof LOCALES)[number];
+
 const PRIORITY_CONFIG = {
   home: 1.0,
   category: 0.9,
@@ -46,12 +46,30 @@ interface SitemapEntry {
   priority: number;
 }
 
+function stripLocaleSuffix(fileName: string): { baseName: string; locale: Locale } {
+  const withoutExt = fileName.replace(/\.(md|mdx)$/, "");
+  if (withoutExt.endsWith(".en")) {
+    return { baseName: withoutExt.slice(0, -3), locale: "en" };
+  }
+  if (withoutExt.endsWith(".zh-CN")) {
+    return { baseName: withoutExt.slice(0, -6), locale: "zh-CN" };
+  }
+  return { baseName: withoutExt, locale: "zh-CN" };
+}
+
+function localizeUrlPath(urlPath: string, locale: Locale): string {
+  if (locale === "en") {
+    return urlPath === "/" ? "/en" : `/en${urlPath}`;
+  }
+  return urlPath;
+}
+
 /**
- * 从 content 目录扫描所有文档文件
+ * 从 content 目录扫描所有文档文件（去重并归拢为规范路径）
  */
 function getContentPages(): Array<{ url: string; slugs: string[] }> {
   const contentDir = path.join(projectRoot, "content", "docs");
-  const pages: Array<{ url: string; slugs: string[] }> = [];
+  const pagesMap = new Map<string, { url: string; slugs: string[] }>();
 
   function scanDir(dir: string, baseSlugs: string[] = []) {
     const items = fs.readdirSync(dir);
@@ -61,19 +79,18 @@ function getContentPages(): Array<{ url: string; slugs: string[] }> {
       const stat = fs.statSync(fullPath);
 
       if (stat.isDirectory()) {
-        // 递归扫描子目录
         scanDir(fullPath, [...baseSlugs, item]);
       } else if (item.endsWith(".md") || item.endsWith(".mdx")) {
-        // 处理 markdown 文件
-        const slug = item.replace(/\.(md|mdx)$/, "");
-        // index 文件使用目录作为 slug
+        const { baseName } = stripLocaleSuffix(item);
         const finalSlugs =
-          slug === "index" ? baseSlugs : [...baseSlugs, slug];
+          baseName === "index" ? baseSlugs : [...baseSlugs, baseName];
         const urlPath = "/docs/" + finalSlugs.join("/");
-        pages.push({
-          url: urlPath,
-          slugs: finalSlugs,
-        });
+        if (!pagesMap.has(urlPath)) {
+          pagesMap.set(urlPath, {
+            url: urlPath,
+            slugs: finalSlugs,
+          });
+        }
       }
     }
   }
@@ -82,7 +99,7 @@ function getContentPages(): Array<{ url: string; slugs: string[] }> {
     scanDir(contentDir);
   }
 
-  return pages;
+  return Array.from(pagesMap.values());
 }
 
 /**
@@ -90,10 +107,10 @@ function getContentPages(): Array<{ url: string; slugs: string[] }> {
  */
 function getBlogPages(): Array<{ url: string; slug: string }> {
   const blogDir = path.join(projectRoot, "content", "blog");
-  const pages: Array<{ url: string; slug: string }> = [];
+  const pagesMap = new Map<string, { url: string; slug: string }>();
 
   if (!fs.existsSync(blogDir)) {
-    return pages;
+    return [];
   }
 
   const items = fs.readdirSync(blogDir);
@@ -107,23 +124,23 @@ function getBlogPages(): Array<{ url: string; slug: string }> {
     }
 
     if (item.endsWith(".md") || item.endsWith(".mdx")) {
-      const slug = item.replace(/\.(md|mdx)$/, "");
-      if (slug === "meta") {
+      const { baseName } = stripLocaleSuffix(item);
+      if (baseName === "meta") {
         continue;
       }
-      pages.push({
-        url: `/blog/${slug}`,
-        slug,
-      });
+      const urlPath = `/blog/${baseName}`;
+      if (!pagesMap.has(urlPath)) {
+        pagesMap.set(urlPath, {
+          url: urlPath,
+          slug: baseName,
+        });
+      }
     }
   }
 
-  return pages;
+  return Array.from(pagesMap.values());
 }
 
-/**
- * 根据页面路径判断优先级
- */
 function getPagePriority(url: string, slugLength: number): number {
   if (url === "/") return PRIORITY_CONFIG.home;
 
@@ -137,18 +154,12 @@ function getPagePriority(url: string, slugLength: number): number {
   return PRIORITY_CONFIG.doc;
 }
 
-/**
- * 根据页面层级判断更新频率
- */
 function getChangeFrequency(url: string, slugLength: number): string {
   if (url === "/") return "daily";
   if (slugLength <= 2) return "weekly";
   return "monthly";
 }
 
-/**
- * 生成 sitemap.xml 内容
- */
 function generateSitemapXml(entries: SitemapEntry[]): string {
   const urls = entries
     .map(
@@ -167,59 +178,52 @@ ${urls}
 </urlset>`;
 }
 
-/**
- * 主函数
- */
 function main() {
   console.log("🗺️  开始生成 sitemap.xml...");
 
   try {
-    // 获取所有内容页面
     const pages = getContentPages();
-    console.log(`📄 发现 ${pages.length} 个页面`);
+    const blogPages = getBlogPages();
+    console.log(`📄 发现 ${pages.length} 个文档页，${blogPages.length} 篇博客`);
 
-    // 构建 sitemap 条目
-    const entries: SitemapEntry[] = [
-      // 首页
-      {
-        url: SITE_URL,
-        lastmod: new Date().toISOString(),
+    const lastmod = new Date().toISOString();
+    const entries: SitemapEntry[] = [];
+
+    for (const locale of LOCALES) {
+      entries.push({
+        url: `${SITE_URL}${localizeUrlPath("/", locale)}`.replace(/\/+$/, ""),
+        lastmod,
         changefreq: "daily",
         priority: PRIORITY_CONFIG.home,
-      },
-    ];
-
-    // 添加文档页面
-    for (const page of pages) {
-      const slugLength = page.slugs.length;
-      entries.push({
-        url: `${SITE_URL}${page.url}`,
-        lastmod: new Date().toISOString(),
-        changefreq: getChangeFrequency(page.url, slugLength),
-        priority: getPagePriority(page.url, slugLength),
       });
+
+      for (const page of pages) {
+        const slugLength = page.slugs.length;
+        entries.push({
+          url: `${SITE_URL}${localizeUrlPath(page.url, locale)}`,
+          lastmod,
+          changefreq: getChangeFrequency(page.url, slugLength),
+          priority: getPagePriority(page.url, slugLength),
+        });
+      }
+
+      entries.push({
+        url: `${SITE_URL}${localizeUrlPath("/blog", locale)}`,
+        lastmod,
+        changefreq: "weekly",
+        priority: PRIORITY_CONFIG.category,
+      });
+
+      for (const page of blogPages) {
+        entries.push({
+          url: `${SITE_URL}${localizeUrlPath(page.url, locale)}`,
+          lastmod,
+          changefreq: "monthly",
+          priority: PRIORITY_CONFIG.doc,
+        });
+      }
     }
 
-    // 添加博客列表页
-    entries.push({
-      url: `${SITE_URL}/blog`,
-      lastmod: new Date().toISOString(),
-      changefreq: "weekly",
-      priority: PRIORITY_CONFIG.category,
-    });
-
-    // 添加博客文章
-    const blogPages = getBlogPages();
-    for (const page of blogPages) {
-      entries.push({
-        url: `${SITE_URL}${page.url}`,
-        lastmod: new Date().toISOString(),
-        changefreq: "monthly",
-        priority: PRIORITY_CONFIG.doc,
-      });
-    }
-
-    // 去重
     const seen = new Set<string>();
     const uniqueEntries = entries.filter((entry) => {
       if (seen.has(entry.url)) return false;
@@ -229,16 +233,13 @@ function main() {
 
     console.log(`✅ 生成 ${uniqueEntries.length} 个唯一 URL`);
 
-    // 生成 XML
     const xml = generateSitemapXml(uniqueEntries);
 
-    // 确保 public 目录存在
     const publicDir = path.join(projectRoot, "public");
     if (!fs.existsSync(publicDir)) {
       fs.mkdirSync(publicDir, { recursive: true });
     }
 
-    // 写入文件
     const sitemapPath = path.join(publicDir, "sitemap.xml");
     fs.writeFileSync(sitemapPath, xml, "utf-8");
 
@@ -250,5 +251,4 @@ function main() {
   }
 }
 
-// 运行
 main();

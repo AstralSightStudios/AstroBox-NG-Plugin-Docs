@@ -13,9 +13,18 @@ import { MagnifyingGlassIcon, SidebarSimpleIcon, GithubLogoIcon } from "@phospho
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "fumadocs-ui/utils/cn";
 import { SidebarTrigger } from "fumadocs-ui/components/sidebar/base";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
 import { AstroBoxBrandTitle } from "@/components/brand";
-import { siteBrandName, siteGithubUrl, siteHomeHref, topNavLinks } from "@/lib/site-config";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { localizePath, resolveLocale, stripLocalePrefix } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
+import {
+  getTopNavLinks,
+  siteBrandName,
+  siteGithubUrl,
+  siteHomeHref,
+} from "@/lib/site-config";
 import { FumadocsSearchToggle } from "./FumadocsSearchToggle";
 import { FumadocsThemeToggle } from "./FumadocsThemeToggle";
 
@@ -33,8 +42,8 @@ const normalizePath = (path: string): string => {
 const isLinkActive = (currentPath: string, targetPath: string, mode: "url" | "nested-url" | "none" = "url") => {
   if (mode === "none") return false;
 
-  const normalizedCurrent = normalizePath(currentPath);
-  const normalizedTarget = normalizePath(targetPath);
+  const normalizedCurrent = normalizePath(stripLocalePrefix(currentPath));
+  const normalizedTarget = normalizePath(stripLocalePrefix(targetPath));
 
   if (mode === "url") {
     return normalizedCurrent === normalizedTarget;
@@ -81,7 +90,12 @@ const NavHeader = BaseNavHeader as unknown as (props: ExtendedNavHeaderProps) =>
 export function FumadocsNavbar() {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
-  const isDocsRoute = pathname.startsWith("/docs");
+  const { locale } = useI18n();
+  const resolvedLocale = resolveLocale(locale);
+  const messages = getMessages(resolvedLocale);
+  const pathWithoutLocale = stripLocalePrefix(pathname);
+  const isDocsRoute =
+    pathWithoutLocale === "/docs" || pathWithoutLocale.startsWith("/docs/");
   const { enabled: searchEnabled, hotKey = [], setOpenSearch } = useSearchContext();
   const [sidebarButtonHovered, setSidebarButtonHovered] = useState(false);
   const [sidebarButtonPressed, setSidebarButtonPressed] = useState(false);
@@ -92,7 +106,7 @@ export function FumadocsNavbar() {
   const lastScrollY = useRef(0);
   const HIDE_THRESHOLD = 30;
 
-  const isHomePage = pathname === "/" || pathname === "";
+  const isHomePage = pathWithoutLocale === "/" || pathWithoutLocale === "";
 
   useEffect(() => {
     // Only enable auto-hide on the homepage, not on docs or blog pages.
@@ -131,6 +145,7 @@ export function FumadocsNavbar() {
     };
   }, [isHomePage]);
 
+  const topNavLinks = getTopNavLinks(resolvedLocale);
   const navItems: NavHeaderItem[] = topNavLinks.flatMap((item) => {
     if (!("text" in item) || !("url" in item)) return [];
     if ("on" in item && item.on === "menu") return [];
@@ -162,13 +177,13 @@ export function FumadocsNavbar() {
   if (searchEnabled) {
     navItems.push({
       id: "__search__",
-      ariaLabel: "打开搜索",
+      ariaLabel: messages.nav.openSearch,
       hideInMobileMenu: true,
       onClick: () => setOpenSearch(true),
       label: (
         <span className="inline-flex items-center gap-2">
           <MagnifyingGlassIcon size={18} weight="bold" />
-          <span>搜索</span>
+          <span>{messages.nav.search}</span>
           <span className="inline-flex gap-0.5">
             {hotKey.map((key, index) => (
               <kbd
@@ -231,10 +246,10 @@ export function FumadocsNavbar() {
       }
       logo={<AstroBoxBrandTitle />}
       brandName={siteBrandName}
-      homeHref={siteHomeHref}
-      labels={{ menu: "菜单", close: "关闭" }}
+      homeHref={localizePath(siteHomeHref, resolvedLocale)}
+      labels={{ menu: messages.nav.menu, close: messages.nav.close }}
       leftSlotDesktop={
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex shrink-0 items-center gap-1.5">
           <a
             href={siteGithubUrl}
             target="_blank"
@@ -244,6 +259,10 @@ export function FumadocsNavbar() {
           >
             <GithubLogoIcon className="size-[18px]" weight="bold" />
           </a>
+          <LanguageSwitcher
+            variant="navbar-desktop"
+            className={navToolButtonClassName}
+          />
           <FumadocsThemeToggle
             mode="light-dark-system"
             className={navToolButtonClassName}
@@ -251,10 +270,17 @@ export function FumadocsNavbar() {
         </span>
       }
       leftSlotMobile={
-        <FumadocsSearchToggle
-          className={mobileIconButtonClassName}
-          style={mobileIconButtonStyle}
-        />
+        <span className="inline-flex shrink-0 items-center">
+          <LanguageSwitcher
+            variant="navbar-mobile"
+            className={mobileIconButtonClassName}
+            style={mobileIconButtonStyle}
+          />
+          <FumadocsSearchToggle
+            className={mobileIconButtonClassName}
+            style={mobileIconButtonStyle}
+          />
+        </span>
       }
     />
   );

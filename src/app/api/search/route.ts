@@ -1,6 +1,7 @@
 import { createFromSource } from "fumadocs-core/search/server";
 import { loader, multiple, update } from "fumadocs-core/source";
 import { blog, docs } from "fumadocs-mdx:collections/server";
+import { i18n } from "@/lib/i18n";
 import { createCaseInsensitiveMandarinTokenizer } from "@/lib/search-tokenizer";
 
 const searchSource = loader(
@@ -17,11 +18,7 @@ const searchSource = loader(
     .build(),
   {
     baseUrl: "/",
-    i18n: {
-      defaultLanguage: "zh-CN",
-      languages: ["zh-CN"],
-      hideLocale: "always",
-    },
+    i18n,
   },
 );
 
@@ -36,5 +33,6 @@ export const { GET } = createFromSource(searchSource, {
         tolerance: 0,
       },
     },
+    en: "english",
   },
 });

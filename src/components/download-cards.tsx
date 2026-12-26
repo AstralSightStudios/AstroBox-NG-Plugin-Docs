@@ -9,10 +9,14 @@ import {
   AndroidLogo,
   GoogleChromeLogo,
 } from "@phosphor-icons/react";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { DownloadDialog, type DownloadSource } from "./download-dialog";
 import { PostDownloadDialog } from "./post-download-dialog";
 import { MacIcon } from "./mac-icon";
 import { DeviceSupportList } from "./device-support-list";
+import { getLocalizedDownloads } from "@/lib/downloads-i18n";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 interface Platform {
   icon: React.FC<{ className?: string }>;
@@ -33,8 +37,6 @@ interface Product {
   platforms: Platform[];
   supportedDevices?: Array<{ name: string; status: string; note: string }>;
 }
-
-import rawDownloads from "@/lib/downloads.json";
 
 const iconMap: Record<string, React.FC<{ className?: string }>> = {
   WinIcon: ({ className }) => (
@@ -69,14 +71,6 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
     />
   ),
 };
-
-const products: Product[] = rawDownloads.products.map((product) => ({
-  ...product,
-  platforms: product.platforms.map((p) => ({
-    ...p,
-    icon: iconMap[p.icon] ?? WindowsLogo,
-  })),
-}));
 
 function chunkPlatforms<T>(items: T[]): T[][] {
   const total = items.length;
@@ -121,14 +115,29 @@ function getDesktopSpans<T>(items: T[]): string[] {
 }
 
 export function DownloadCards() {
+  const { locale } = useI18n();
+  const resolvedLocale = resolveLocale(locale);
+  const { downloads: copy } = getMessages(resolvedLocale);
+  const { products: localizedProducts } = getLocalizedDownloads(resolvedLocale);
+
+  const products: Product[] = localizedProducts.map((product) => ({
+    ...product,
+    platforms: product.platforms.map((p) => ({
+      ...p,
+      icon: iconMap[p.icon] ?? WindowsLogo,
+    })),
+  }));
+
   const [activeProductId, setActiveProductId] = useState(products[0]?.id ?? "");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [postDialogOpen, setPostDialogOpen] = useState(false);
-  const [activePlatform, setActivePlatform] = useState<Platform | null>(null);
-  const [deviceListOpen, setDeviceListOpen] = useState(true);
+  const [activePlatformName, setActivePlatformName] = useState<string | null>(null);
+  const [deviceListOpen] = useState(true);
   const [toast, setToast] = useState<{ show: boolean; message: string }>({ show: false, message: "" });
 
   const activeProduct = products.find((p) => p.id === activeProductId) ?? products[0];
+  const activePlatform =
+    activeProduct?.platforms.find((p) => p.name === activePlatformName) ?? null;
   const supportedDevices = activeProduct?.supportedDevices ?? [];
   const desktopSpans = getDesktopSpans(activeProduct?.platforms ?? []);
   const platformCount = activeProduct?.platforms.length ?? 0;
@@ -140,10 +149,10 @@ export function DownloadCards() {
 
   const handleDownloadClick = (platform: Platform) => {
     if (!platform.hasDownload) {
-      showToast("暂时不可下载");
+      showToast(copy.temporarilyUnavailable);
       return;
     }
-    setActivePlatform(platform);
+    setActivePlatformName(platform.name);
     setDialogOpen(true);
   };
 
@@ -156,10 +165,12 @@ export function DownloadCards() {
     <section id="quick-start" className="mx-auto w-full max-w-5xl">
       <div className="mb-10 text-center">
         <h2 className="text-3xl font-bold tracking-wide text-fd-foreground md:text-4xl">
-          快速开始
+          {copy.quickStartTitle}
         </h2>
         <p className="mt-4 text-sm text-fd-muted-foreground md:text-base">
-          从下载最新版 {activeProduct?.name ?? "AstroBox"} 开始
+          {copy.quickStartSubtitlePrefix}
+          {activeProduct?.name ?? "AstroBox"}
+          {copy.quickStartSubtitleSuffix}
         </p>
       </div>
 
@@ -227,12 +238,12 @@ export function DownloadCards() {
                   onClick={() => handleDownloadClick(p)}
                   className="mt-2 inline-flex items-center text-sm tracking-wide text-fd-foreground transition-colors hover:text-fd-primary"
                 >
-                  {p.actionLabel ?? "下载"}
+                  {p.actionLabel ?? copy.download}
                   <CaretRightIcon className="ml-0.5 size-4" />
                 </button>
               ) : (
                 <span className="mt-2 inline-flex items-center text-sm tracking-wide text-fd-muted-foreground/50 cursor-not-allowed">
-                  暂不可下载
+                  {copy.unavailable}
                 </span>
               )}
             </div>
@@ -243,8 +254,8 @@ export function DownloadCards() {
       <DownloadDialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title="即将离开 AstroBox 文档"
-        description="目标页面由第三方提供，请确认链接地址后再继续访问。"
+        title={copy.leavingTitle}
+        description={copy.leavingDescription}
         sources={activePlatform?.sources}
         onConfirm={handleConfirm}
       />

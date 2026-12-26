@@ -3,7 +3,10 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { useState } from "react";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 type FumadocsSearchToggleProps = {
   className?: string;
@@ -12,6 +15,8 @@ type FumadocsSearchToggleProps = {
 
 export function FumadocsSearchToggle({ className, style }: FumadocsSearchToggleProps) {
   const { enabled, setOpenSearch } = useSearchContext();
+  const { locale } = useI18n();
+  const messages = getMessages(resolveLocale(locale));
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
 
@@ -40,7 +45,7 @@ export function FumadocsSearchToggle({ className, style }: FumadocsSearchToggleP
       type="button"
       className={className}
       style={resolvedStyle}
-      aria-label="打开搜索"
+      aria-label={messages.nav.openSearch}
       data-search=""
       data-ab-mobile-icon-button=""
       onPointerDown={handlePointerDown}

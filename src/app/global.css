@@ -656,6 +656,10 @@ body>[role="dialog"][data-state]:has(> h2.hidden + div > input):has(> div[data-e
     position: absolute;
 }
 
+html[lang="en"] body>[role="dialog"][data-state]:has(> h2.hidden + div > input):has(> div[data-empty="false"])>div[data-empty="false"]>div>button:last-child::after {
+    content: "No more search results";
+}
+
 body>[role="dialog"][data-state]:has(> h2.hidden + div > input):has(> div[data-empty])>div:first-of-type>input+button {
   border-radius: 999px;
   font-family: var(--font-sans);

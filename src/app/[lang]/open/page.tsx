@@ -2,18 +2,16 @@ import type { Metadata, Viewport } from "next";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import OpenPage from "@/components/open-page";
 import { baseOptions } from "@/lib/layout.shared";
-import { openCopy } from "@/lib/open-copy";
+import { localizePath, resolveLocale } from "@/lib/i18n";
+import { getOpenCopy, type OpenCopy } from "@/lib/open-copy";
 
 interface OpenPageSearchParams {
   debug?: string;
 }
 
-const title = "正在打开客户端";
-const pageTitle = `AstroBox / ${title}`;
-
-function getInlineScript(isDebugPage: boolean) {
+function getInlineScript(isDebugPage: boolean, copy: OpenCopy) {
   if (isDebugPage) {
-    return getDebugScript();
+    return getDebugScript(copy);
   }
 
   return `
@@ -34,11 +32,11 @@ function getInlineScript(isDebugPage: boolean) {
       }
     };
 
-    ${getAutoScript()}
+    ${getAutoScript(copy)}
   `;
 }
 
-function getDebugScript() {
+function getDebugScript(copy: OpenCopy) {
   return `
     ;(() => {
       const currentUrl = new URL(window.location.href);
@@ -53,19 +51,19 @@ function getDebugScript() {
       const isMobile = /iphone|ipad|ipod|android/.test(ua);
       const isIOS = /iphone|ipad|ipod/.test(ua);
 
-      updateDebugItem('debug-enabled', ${JSON.stringify(openCopy.enabled)});
+      updateDebugItem('debug-enabled', ${JSON.stringify(copy.enabled)});
       updateDebugItem('debug-user-agent', navigator.userAgent);
-      updateDebugItem('debug-environment', isMobile ? ${JSON.stringify(openCopy.mobile)} : ${JSON.stringify(openCopy.desktop)});
-      updateDebugItem('debug-strategy', isIOS ? ${JSON.stringify(openCopy.schemeWithFallback)} : ${JSON.stringify(openCopy.scheme)});
+      updateDebugItem('debug-environment', isMobile ? ${JSON.stringify(copy.mobile)} : ${JSON.stringify(copy.desktop)});
+      updateDebugItem('debug-strategy', isIOS ? ${JSON.stringify(copy.schemeWithFallback)} : ${JSON.stringify(copy.scheme)});
       updateDebugItem('debug-final-link', schemeUrl);
       updateDebugItem('debug-scheme-link', schemeUrl);
       updateDebugItem('debug-server-link', serverLinkUrl);
-      updateDebugItem('debug-auto-redirect', ${JSON.stringify(openCopy.enabledValue)});
+      updateDebugItem('debug-auto-redirect', ${JSON.stringify(copy.enabledValue)});
     })();
   `;
 }
 
-function getAutoScript() {
+function getAutoScript(copy: OpenCopy) {
   return `
     ;(async function () {
       const currentUrl = new URL(window.location.href);
@@ -113,7 +111,7 @@ function getAutoScript() {
         window.location.href = serverLinkUrl;
       });
 
-      updateDebugItem('debug-auto-redirect', ${JSON.stringify(openCopy.disabledValue)});
+      updateDebugItem('debug-auto-redirect', ${JSON.stringify(copy.disabledValue)});
 
       if (isMobile) {
         window.location.href = finalLink;
@@ -133,24 +131,35 @@ function getAutoScript() {
   `;
 }
 
-export const metadata: Metadata = {
-  title: {
-    absolute: pageTitle,
-  },
-  robots: {
-    index: false,
-    follow: false,
-    noarchive: true,
-    googleBot: {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
+  const { lang } = await params;
+  const copy = getOpenCopy(resolveLocale(lang));
+  const title = copy.pageTitlePrefix;
+  const pageTitle = `AstroBox / ${title}`;
+
+  return {
+    title: {
+      absolute: pageTitle,
+    },
+    robots: {
       index: false,
       follow: false,
       noarchive: true,
+      googleBot: {
+        index: false,
+        follow: false,
+        noarchive: true,
+      },
     },
-  },
-  other: {
-    title,
-  },
-};
+    other: {
+      title,
+    },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [
@@ -160,28 +169,34 @@ export const viewport: Viewport = {
 };
 
 export default async function Page({
+  params,
   searchParams,
 }: {
+  params: Promise<{ lang: string }>;
   searchParams: Promise<OpenPageSearchParams>;
 }) {
-  const params = await searchParams;
-  const debugParam = params.debug?.toLowerCase() ?? null;
+  const { lang } = await params;
+  const locale = resolveLocale(lang);
+  const copy = getOpenCopy(locale);
+  const query = await searchParams;
+  const debugParam = query.debug?.toLowerCase() ?? null;
   const isDebugPage =
     debugParam !== null && ["1", "true", "yes", "on"].includes(debugParam);
 
   return (
     <HomeLayout
-      {...baseOptions()}
+      {...baseOptions({ locale })}
       className="bg-fd-background text-fd-foreground"
     >
       <OpenPage
         isDebugPage={isDebugPage}
-        homePath="/"
-        downloadPath="/downloads/"
+        homePath={localizePath("/", locale)}
+        downloadPath={localizePath("/#quick-start", locale)}
+        copy={copy}
       />
       <script
         type="text/javascript"
-        dangerouslySetInnerHTML={{ __html: getInlineScript(isDebugPage) }}
+        dangerouslySetInnerHTML={{ __html: getInlineScript(isDebugPage, copy) }}
       />
     </HomeLayout>
   );

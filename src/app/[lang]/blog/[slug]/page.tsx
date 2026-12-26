@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import type { ComponentType } from "react";
+import type { ComponentProps, ComponentType } from "react";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { baseOptions } from "@/lib/layout.shared";
 import { blogSource } from "@/lib/blog-source";
@@ -10,7 +10,9 @@ import { getMDXComponents } from "@/mdx-components";
 import { Footer } from "@/components/footer";
 import { BlogBreadcrumb } from "@/components/blog-breadcrumb";
 import { BlogToc } from "@/components/blog-toc";
-import { siteTitle } from "@/lib/site-config";
+import { localizePath, resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
+import { getSiteMeta } from "@/lib/site-config";
 import type { BlogFrontmatter } from "@/lib/blog-types";
 import type { TOCItemType } from "fumadocs-core/toc";
 import {
@@ -22,6 +24,7 @@ import {
 } from "@/lib/blog-utils";
 
 interface BlogPostParams {
+  lang: string;
   slug: string;
 }
 
@@ -30,12 +33,15 @@ export async function generateMetadata({
 }: {
   params: Promise<BlogPostParams>;
 }): Promise<Metadata> {
-  const { slug } = await params;
-  const page = blogSource.getPage([slug]);
+  const { lang, slug } = await params;
+  const locale = resolveLocale(lang);
+  const page = blogSource.getPage([slug], locale);
+  const siteMeta = getSiteMeta(locale);
+  const { meta } = getMessages(locale);
 
   if (!page) {
     return {
-      title: "文章不存在",
+      title: meta.postNotFound,
       robots: {
         index: false,
         follow: false,
@@ -44,21 +50,27 @@ export async function generateMetadata({
   }
 
   const data = page.data as unknown as BlogFrontmatter;
-  const title = data.title ?? siteTitle;
-  const description = data.description ?? `${title} - AstroBox 博客`;
+  const title = data.title ?? siteMeta.title;
+  const description = data.description ?? `${title} - AstroBox ${meta.blogTitle}`;
+  const postPath = `/blog/${slug}`;
 
   return {
-    title: `${title} | 博客`,
+    title: `${title} | ${meta.blogPostSuffix}`,
     description,
     alternates: {
       canonical: page.url,
+      languages: {
+        "zh-CN": localizePath(postPath, "zh-CN"),
+        en: localizePath(postPath, "en"),
+      },
     },
     openGraph: {
       type: "article",
+      locale: siteMeta.ogLocale,
       url: page.url,
       title,
       description,
-      siteName: siteTitle,
+      siteName: siteMeta.title,
     },
     twitter: {
       card: "summary",
@@ -73,8 +85,10 @@ export default async function BlogPostPage({
 }: {
   params: Promise<BlogPostParams>;
 }) {
-  const { slug } = await params;
-  const page = blogSource.getPage([slug]);
+  const { lang, slug } = await params;
+  const locale = resolveLocale(lang);
+  const page = blogSource.getPage([slug], locale);
+  const { blog } = getMessages(locale);
 
   if (!page) {
     notFound();
@@ -88,7 +102,7 @@ export default async function BlogPostPage({
   const MDX = data.body;
   const tags = data.tags ?? [];
 
-  const allItems = sortBlogItems(blogSource.getPages().map(toBlogListItem));
+  const allItems = sortBlogItems(blogSource.getPages(locale).map(toBlogListItem));
   const related = getRelatedPosts(allItems, page.url, tags);
 
   const currentIndex = allItems.findIndex((item) => item.url === page.url);
@@ -110,11 +124,26 @@ export default async function BlogPostPage({
 
   const metaText =
     readMinutes !== null
-      ? `阅读时长：${readMinutes} 分钟 / ${data.date}`
+      ? blog.readMinutes(readMinutes, data.date)
       : data.date;
 
+  const baseComponents = getMDXComponents();
+  const BaseAnchor = baseComponents.a;
+  const LocalizedAnchor = ({
+    href,
+    ...props
+  }: ComponentProps<"a">) => {
+    const localizedHref =
+      typeof href === "string" ? localizePath(href, locale) : href;
+    if (BaseAnchor) {
+      const Comp = BaseAnchor as ComponentType<ComponentProps<"a">>;
+      return <Comp href={localizedHref} {...props} />;
+    }
+    return <a href={localizedHref} {...props} />;
+  };
+
   return (
-    <HomeLayout {...baseOptions()} className="bg-fd-background">
+    <HomeLayout {...baseOptions({ locale })} className="bg-fd-background">
       <div
         data-blog-article
         className="mx-auto w-full max-w-7xl px-6 py-10 md:py-14"
@@ -123,8 +152,8 @@ export default async function BlogPostPage({
           <div className="order-2 min-w-0 lg:order-1">
             <BlogBreadcrumb
               items={[
-                { label: "首页", href: "/" },
-                { label: "博客", href: "/blog" },
+                { label: blog.home, href: localizePath("/", locale) },
+                { label: blog.blog, href: localizePath("/blog", locale) },
                 { label: data.title },
               ]}
             />
@@ -159,13 +188,13 @@ export default async function BlogPostPage({
         <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-14">
           <div className="min-w-0">
             <div className="prose prose-lg max-w-none">
-              <MDX components={getMDXComponents()} />
+              <MDX components={{ ...baseComponents, a: LocalizedAnchor }} />
             </div>
 
             {related.length > 0 && (
               <section className="mt-16 border-t border-fd-border/60 pt-10">
                 <h2 className="mb-6 text-xl font-semibold tracking-tight text-fd-foreground">
-                  相关推荐
+                  {blog.related}
                 </h2>
                 <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
                   {related.map((item) => (
@@ -179,7 +208,7 @@ export default async function BlogPostPage({
               <nav className="mt-16 flex items-start justify-between gap-8 border-t border-fd-border/60 pt-8 text-sm">
                 {prevItem ? (
                   <Link href={prevItem.url} className="group flex-1">
-                    <span className="text-fd-muted-foreground">上一篇</span>
+                    <span className="text-fd-muted-foreground">{blog.prevPost}</span>
                     <span className="mt-1 block font-medium text-fd-foreground transition-colors group-hover:text-fd-primary">
                       {prevItem.title}
                     </span>
@@ -189,7 +218,7 @@ export default async function BlogPostPage({
                 )}
                 {nextItem ? (
                   <Link href={nextItem.url} className="group flex-1 text-right">
-                    <span className="text-fd-muted-foreground">下一篇</span>
+                    <span className="text-fd-muted-foreground">{blog.nextPost}</span>
                     <span className="mt-1 block font-medium text-fd-foreground transition-colors group-hover:text-fd-primary">
                       {nextItem.title}
                     </span>
@@ -238,7 +267,8 @@ function RelatedCard({ post }: { post: BlogListItem }) {
 }
 
 export function generateStaticParams() {
-  return blogSource.generateParams().map((param) => ({
+  return blogSource.generateParams("slug", "lang").map((param) => ({
+    lang: param.lang,
     slug: param.slug?.[0] ?? "",
   }));
 }

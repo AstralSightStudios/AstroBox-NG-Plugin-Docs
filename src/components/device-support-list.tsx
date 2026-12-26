@@ -9,6 +9,10 @@ import {
   WatchIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { getLocalizedDownloads } from "@/lib/downloads-i18n";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 interface SupportedDevice {
   name: string;
@@ -23,21 +27,21 @@ interface DeviceSupportListProps {
   showHeader?: boolean;
 }
 
-import rawDownloads from "@/lib/downloads.json";
-
-function getAstroBoxDevices(): SupportedDevice[] {
-  const astrobox = rawDownloads.products.find((p) => p.id === "astrobox");
-  return (astrobox?.supportedDevices as SupportedDevice[]) ?? [];
-}
-
 export function DeviceSupportList({
   devices,
   productName,
   defaultOpen = true,
   showHeader = true,
 }: DeviceSupportListProps) {
+  const { locale } = useI18n();
+  const resolvedLocale = resolveLocale(locale);
+  const { devices: copy } = getMessages(resolvedLocale);
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const supportedDevices = devices ?? getAstroBoxDevices();
+
+  const astrobox = getLocalizedDownloads(resolvedLocale).products.find(
+    (p) => p.id === "astrobox",
+  );
+  const supportedDevices = devices ?? astrobox?.supportedDevices ?? [];
   const name = productName ?? "AstroBox";
 
   if (supportedDevices.length === 0) return null;
@@ -47,7 +51,7 @@ export function DeviceSupportList({
       return (
         <span className="inline-flex items-center gap-1 rounded-md bg-yellow-500/10 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-yellow-600 dark:text-yellow-400">
           <FlaskIcon className="size-3" />
-          实验性支持
+          {copy.statusExperimental}
         </span>
       );
     }
@@ -56,7 +60,7 @@ export function DeviceSupportList({
       return (
         <span className="inline-flex items-center gap-1 rounded-md bg-green-500/10 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-green-600 dark:text-green-400">
           <CheckCircleIcon className="size-3" />
-          完整支持
+          {copy.statusSupported}
         </span>
       );
     }
@@ -64,7 +68,7 @@ export function DeviceSupportList({
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-fd-muted/20 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-fd-muted-foreground">
         <XCircleIcon className="size-3" />
-        不支持
+        {copy.statusUnsupported}
       </span>
     );
   }
@@ -73,9 +77,9 @@ export function DeviceSupportList({
     <table className="w-full text-left text-sm">
       <thead>
         <tr className="hidden bg-fd-accent/50 md:table-row">
-          <th className="px-4 py-2.5 font-medium text-fd-foreground">型号</th>
-          <th className="px-4 py-2.5 font-medium text-fd-foreground">状态</th>
-          <th className="px-4 py-2.5 font-medium text-fd-foreground">备注</th>
+          <th className="px-4 py-2.5 font-medium text-fd-foreground">{copy.colModel}</th>
+          <th className="px-4 py-2.5 font-medium text-fd-foreground">{copy.colStatus}</th>
+          <th className="px-4 py-2.5 font-medium text-fd-foreground">{copy.colNote}</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-fd-border/60">
@@ -120,10 +124,11 @@ export function DeviceSupportList({
           </div>
           <div>
             <h3 className="text-base font-semibold text-fd-foreground">
-              下载前，先确认你的设备是否受支持
+              {copy.headerTitle}
             </h3>
             <p className="text-sm text-fd-muted-foreground">
-              {name}支持多种主流穿戴设备，但不同型号的功能适配情况可能存在差异。
+              {name}
+              {copy.headerSubtitleSuffix}
             </p>
           </div>
         </div>

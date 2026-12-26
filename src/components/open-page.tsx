@@ -5,20 +5,26 @@ import {
   GlobeSimpleIcon,
   DownloadSimpleIcon,
 } from "@phosphor-icons/react";
-import { openCopy as copy } from "@/lib/open-copy";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { getOpenCopy, type OpenCopy } from "@/lib/open-copy";
 import QRCodeClient from "@/components/qr-code-client";
 
 interface OpenPageProps {
   isDebugPage: boolean;
   homePath: string;
   downloadPath: string;
+  copy?: OpenCopy;
 }
 
 export default function OpenPage({
   isDebugPage,
   homePath,
   downloadPath,
+  copy: copyProp,
 }: OpenPageProps) {
+  const { locale } = useI18n();
+  const copy = copyProp ?? getOpenCopy(locale);
+
   return (
     <>
       <div data-debug={isDebugPage ? "true" : undefined} data-open-page="">

@@ -2,6 +2,9 @@
 
 import { useEffect, useCallback, useState } from "react";
 import { ArrowSquareOutIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 export interface DownloadItem {
   label: string;
@@ -29,14 +32,14 @@ interface DownloadDialogProps {
 
 function CopyButton({
   text,
-  label = "复制",
-  copiedLabel = "已复制",
-  title = "复制",
+  label,
+  copiedLabel,
+  title,
 }: {
   text: string;
-  label?: string;
-  copiedLabel?: string;
-  title?: string;
+  label: string;
+  copiedLabel: string;
+  title: string;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -86,22 +89,25 @@ function DownloadItemCard({
   showGoButton?: boolean;
   onGo?: () => void;
 }) {
+  const { locale } = useI18n();
+  const { downloads: copy } = getMessages(resolveLocale(locale));
+
   if (item.disabled) {
     return (
       <div className="rounded-xl border border-fd-border/60 bg-fd-accent/30 p-4 opacity-60">
         <div className="text-xs font-medium text-fd-muted-foreground">{item.label}</div>
         <div className="mt-2">
           <div className="text-xs text-fd-muted-foreground">
-            {item.linkLabel ?? "下载链接"}
+            {item.linkLabel ?? copy.downloadLinkLabel}
           </div>
           <div className="mt-1 flex items-center gap-2">
             <span className="truncate text-sm text-fd-muted-foreground">
-              暂未提供下载链接
+              {copy.linkNotProvided}
             </span>
           </div>
         </div>
         <div className="mt-3 border-t border-fd-border/50 pt-3 text-xs text-fd-muted-foreground/70">
-          敬请期待
+          {copy.comingSoon}
         </div>
       </div>
     );
@@ -115,7 +121,7 @@ function DownloadItemCard({
       {/* 下载链接 */}
       <div className="mt-2">
         <div className="text-xs text-fd-muted-foreground">
-          {item.linkLabel ?? "下载链接"}
+          {item.linkLabel ?? copy.downloadLinkLabel}
         </div>
         <div className="mt-1 flex items-center gap-2">
           <span className="truncate text-sm text-fd-foreground">
@@ -129,12 +135,19 @@ function DownloadItemCard({
         <div className="mt-3 border-t border-fd-border/50 pt-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-fd-muted-foreground">网盘提取码</div>
+              <div className="text-xs text-fd-muted-foreground">
+                {copy.accessCodeLabel}
+              </div>
               <div className="mt-1 text-lg font-mono font-semibold tracking-widest text-fd-foreground">
                 {item.password}
               </div>
             </div>
-            <CopyButton text={item.password} title="复制提取码" />
+            <CopyButton
+              text={item.password}
+              label={copy.copy}
+              copiedLabel={copy.copied}
+              title={copy.copyCodeTitle}
+            />
           </div>
         </div>
       )}
@@ -151,7 +164,7 @@ function DownloadItemCard({
             }}
             className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-fd-primary px-3 py-1.5 text-xs font-medium text-fd-primary-foreground dark:!text-[#051327] transition-colors hover:bg-fd-primary/90"
           >
-            立即前往
+            {copy.openNow}
             <ArrowSquareOutIcon className="size-3" />
           </a>
         </div>
@@ -163,20 +176,24 @@ function DownloadItemCard({
 export function DownloadDialog({
   isOpen,
   onClose,
-  title = "下载确认",
-  description = "目标页面由第三方提供，请确认链接地址后再继续访问。",
+  title,
+  description,
   sources,
   downloads,
   onConfirm,
 }: DownloadDialogProps) {
+  const { locale } = useI18n();
+  const { downloads: copy } = getMessages(resolveLocale(locale));
   const [activeTab, setActiveTab] = useState(0);
 
-  // 归一化为 sources 数组（兼容旧版 downloads 直接传入）
+  const resolvedTitle = title ?? copy.confirmTitle;
+  const resolvedDescription = description ?? copy.leavingDescription;
+
   const normalizedSources: DownloadSource[] =
     sources && sources.length > 0
       ? sources
       : downloads && downloads.length > 0
-        ? [{ name: "下载", downloads }]
+        ? [{ name: copy.download, downloads }]
         : [];
 
   const currentSource = normalizedSources[activeTab] ?? null;
@@ -216,9 +233,9 @@ export function DownloadDialog({
       <div className="relative w-full max-w-[460px] rounded-2xl border border-fd-border bg-fd-background shadow-2xl not-prose">
         <div className="!pt-6 px-6 pb-6">
           {/* 标题 */}
-          <h3 className="text-lg font-semibold text-fd-foreground">{title}</h3>
+          <h3 className="text-lg font-semibold text-fd-foreground">{resolvedTitle}</h3>
           <p className="mt-1.5 text-sm text-fd-muted-foreground">
-            {description}
+            {resolvedDescription}
           </p>
 
           {/* 多源 Tab 切换 */}
@@ -240,10 +257,10 @@ export function DownloadDialog({
             </div>
           )}
 
-          {/* 当前源的单源名称提示（单源但源名不是"下载"时显示） */}
-          {normalizedSources.length === 1 && currentSource && currentSource.name !== "下载" && (
+          {/* 当前源的单源名称提示 */}
+          {normalizedSources.length === 1 && currentSource && currentSource.name !== copy.download && (
             <div className="mt-4 inline-flex items-center rounded-lg bg-fd-accent/30 px-3 py-1.5 text-xs font-medium text-fd-muted-foreground">
-              来源：{currentSource.name}
+              {copy.sourcePrefix}{currentSource.name}
             </div>
           )}
 
@@ -251,12 +268,17 @@ export function DownloadDialog({
           {hasCommand && currentSource.command && (
             <div className="mt-5 rounded-xl border border-fd-border/60 bg-fd-accent/30 p-4">
               <div className="text-xs font-medium text-fd-primary">{currentSource.name}</div>
-              <div className="mt-2 text-xs text-fd-muted-foreground">在终端运行以下命令</div>
+              <div className="mt-2 text-xs text-fd-muted-foreground">{copy.runInTerminal}</div>
               <div className="mt-2 flex items-center gap-2 rounded-lg border border-fd-border bg-fd-background p-3">
                 <code className="flex-1 break-all font-mono text-xs text-fd-foreground">
                   {currentSource.command}
                 </code>
-                <CopyButton text={currentSource.command} title="复制命令" />
+                <CopyButton
+                  text={currentSource.command}
+                  label={copy.copy}
+                  copiedLabel={copy.copied}
+                  title={copy.copyCommandTitle}
+                />
               </div>
             </div>
           )}
@@ -285,13 +307,13 @@ export function DownloadDialog({
           {/* 无下载项 */}
           {!hasCommand && currentDownloads.length === 0 && (
             <div className="mt-5 rounded-xl border border-fd-border/60 bg-fd-accent/30 p-6 text-center text-sm text-fd-muted-foreground">
-              暂无可下载内容
+              {copy.noDownloads}
             </div>
           )}
 
           {/* 底部说明 */}
           <p className="mt-4 text-xs leading-relaxed text-fd-muted-foreground/80">
-            我们在添加该链接时已进行基本安全核验，但无法持续保证第三方页面后续的内容、隐私政策或安全性。是否继续访问，请您自行判断。
+            {copy.thirdPartyDisclaimer}
           </p>
         </div>
 
@@ -303,7 +325,7 @@ export function DownloadDialog({
                 onClick={onClose}
                 className="inline-flex items-center justify-center rounded-lg bg-fd-secondary px-4 py-2 text-sm font-medium text-fd-secondary-foreground transition-colors hover:bg-fd-accent"
               >
-                取消
+                {copy.cancel}
               </button>
               <button
                 onClick={() => {
@@ -313,7 +335,7 @@ export function DownloadDialog({
                 }}
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-fd-primary px-4 py-2 text-sm font-medium text-fd-primary-foreground dark:!text-[#051327] transition-colors hover:bg-fd-primary/90"
               >
-                立即前往
+                {copy.openNow}
                 <ArrowSquareOutIcon className="size-3.5" />
               </button>
             </>
@@ -322,7 +344,7 @@ export function DownloadDialog({
               onClick={onClose}
               className="inline-flex items-center justify-center rounded-lg bg-fd-secondary px-4 py-2 text-sm font-medium text-fd-secondary-foreground transition-colors hover:bg-fd-accent"
             >
-              关闭
+              {copy.close}
             </button>
           )}
         </div>

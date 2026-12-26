@@ -3,6 +3,9 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { localizePath, resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 type ComponentEntry = [
   slug: string,
@@ -11,7 +14,7 @@ type ComponentEntry = [
   cover?: string,
 ];
 
-const galleryPath = "/docs/canopus-dev/ui-gallery";
+const baseGalleryPath = "/docs/canopus-dev/ui-gallery";
 const coverPath = "/assets/canopus/ui-gallery/covers";
 const galleryCovers = new Set([
   "page",
@@ -40,6 +43,11 @@ const galleryCovers = new Set([
 const tallCovers = new Set(["scroll", "choice-list", "dialog", "progress-ring", "numeric-wheel"]);
 
 export function AerisComponentCatalog({ entries }: { entries: ComponentEntry[] }) {
+  const { locale } = useI18n();
+  const resolvedLocale = resolveLocale(locale);
+  const { aeris: copy } = getMessages(resolvedLocale);
+  const galleryPath = localizePath(baseGalleryPath, resolvedLocale);
+
   const [query, setQuery] = useState("");
   const filter = query.trim().toLowerCase();
   const visible = entries.filter(([slug, title, description]) =>
@@ -49,14 +57,14 @@ export function AerisComponentCatalog({ entries }: { entries: ComponentEntry[] }
   return (
     <section className="not-prose" data-aeris-catalog="">
       <label className="relative mb-8 block sm:ml-auto sm:max-w-xs">
-        <span className="sr-only">筛选组件</span>
+        <span className="sr-only">{copy.catalogFilterLabel}</span>
         <MagnifyingGlassIcon
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fd-muted-foreground"
         />
         <input
           type="search"
-          placeholder="筛选组件"
+          placeholder={copy.catalogFilterPlaceholder}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="w-full rounded-lg border border-fd-border bg-fd-background py-2 pr-3 pl-9 text-sm text-fd-foreground placeholder:text-fd-muted-foreground"
@@ -64,7 +72,7 @@ export function AerisComponentCatalog({ entries }: { entries: ComponentEntry[] }
       </label>
       {visible.length === 0 ? (
         <p role="status" className="text-sm text-fd-muted-foreground">
-          没有匹配的组件。
+          {copy.catalogEmpty}
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">

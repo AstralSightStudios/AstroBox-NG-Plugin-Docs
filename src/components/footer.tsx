@@ -1,6 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { useI18n } from "fumadocs-ui/contexts/i18n";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { resolveLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
 
 export function Footer() {
+  const { locale } = useI18n();
+  const resolvedLocale = resolveLocale(locale);
+  const { footer } = getMessages(resolvedLocale);
+  const dateLocale = resolvedLocale === "en" ? "en-US" : "zh-CN";
+
   return (
     <footer className="relative mt-auto border-t border-fd-border/50 bg-fd-background/60 backdrop-blur-md">
       <div className="mx-auto flex max-w-5xl flex-col items-center gap-6 px-6 py-10 md:flex-row md:items-end md:justify-between md:py-12">
@@ -18,42 +29,47 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col items-center gap-1 text-xs text-fd-muted-foreground md:items-start">
-            <p>版权所有 2026</p>
+            <p>{footer.copyright}</p>
             <p>
-              文档内容遵循{" "}
+              {footer.licensePrefix}{" "}
               <Link
-                href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans"
+                href={footer.licenseUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline underline-offset-2 transition-colors hover:text-fd-primary"
               >
                 CC BY-NC-SA 4.0
-              </Link>{" "}
-              协议共享
+              </Link>
+              {footer.licenseSuffix ? ` ${footer.licenseSuffix}` : null}
             </p>
             {process.env.NEXT_PUBLIC_BUILD_TIME && (
               <p className="mt-1 text-fd-muted-foreground/60">
-                构建于 {" "}
-                {new Date(process.env.NEXT_PUBLIC_BUILD_TIME).toLocaleString("zh-CN", {
-                  year: "numeric",
-                  month: "2-digit",
-                  day: "2-digit",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+                {footer.builtAt}{" "}
+                {new Date(process.env.NEXT_PUBLIC_BUILD_TIME).toLocaleString(
+                  dateLocale,
+                  {
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  },
+                )}
               </p>
             )}
           </div>
         </div>
 
         <div className="flex flex-col items-center gap-2 text-xs text-fd-muted-foreground/70 md:items-end">
+          <LanguageSwitcher variant="footer" className="mb-1" />
+
           <a
             href="https://qm.qq.com/q/AL8Js6khKq"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 transition-colors hover:text-fd-muted-foreground"
           >
-            <span>QQ 群: 1102457938</span>
+            <span>{footer.qqGroup}</span>
           </a>
 
           <a
@@ -62,19 +78,8 @@ export function Footer() {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 transition-colors hover:text-fd-muted-foreground"
           >
-            {/* <span className="inline-block size-3.5 rounded-sm border border-current opacity-50" /> */}
-            <span>闽ICP备2024035715号-2</span>
+            <span>{footer.icp}</span>
           </a>
-
-          {/* <a
-            href="http://www.beian.gov.cn/portal/registerSystemInfo"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 transition-colors hover:text-fd-muted-foreground"
-          >
-            <span className="inline-block size-3.5 rounded-sm border border-current opacity-50" />
-            <span>京公网安备 XXXXXXXXXXXX号</span>
-          </a> */}
         </div>
       </div>
 

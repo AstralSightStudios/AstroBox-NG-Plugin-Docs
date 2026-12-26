@@ -2,17 +2,25 @@ import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 import { AstroBoxBrandTitle } from "@/components/brand";
 import { FumadocsNavbar } from "@/components/nav";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { siteGithubUrl, siteHomeHref, topNavLinks } from "@/lib/site-config";
+import { localizePath, resolveLocale } from "@/lib/i18n";
+import {
+  getTopNavLinks,
+  siteGithubUrl,
+  siteHomeHref,
+} from "@/lib/site-config";
 
 type BaseOptionsConfig = {
   showNav?: boolean;
+  locale?: string;
 };
 
 export function baseOptions({
   showNav = true,
+  locale = "zh-CN",
 }: BaseOptionsConfig = {}): BaseLayoutProps {
+  const resolvedLocale = resolveLocale(locale);
   return {
-    links: topNavLinks,
+    links: getTopNavLinks(resolvedLocale),
     nav: {
       enabled: showNav,
       ...(showNav
@@ -26,7 +34,7 @@ export function baseOptions({
           <AstroBoxBrandTitle className="mx-0" />
         </span>
       ),
-      url: siteHomeHref,
+      url: localizePath(siteHomeHref, resolvedLocale),
     },
     githubUrl: siteGithubUrl,
     themeSwitch: {

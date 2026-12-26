@@ -75,6 +75,14 @@ test("next.config.mjs mirrors permanent redirects under /en", async () => {
     redirects.some(
       (r) =>
         r.source === "/en/docs/plugin-development" &&
+        r.destination === "/en/docs/plugin-development/v5" &&
+        r.permanent === false,
+    ),
+  );
+  assert.ok(
+    redirects.some(
+      (r) =>
+        r.source === "/en/docs/plugin-v4" &&
         r.destination === "/en/docs/plugin-development/v4" &&
         r.permanent === true,
     ),

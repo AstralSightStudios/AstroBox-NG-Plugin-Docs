@@ -1,6 +1,47 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createMDX } from "fumadocs-mdx/next";
 
 const withMDX = createMDX();
+
+function pickHighestVersion(candidates) {
+  const versions = candidates.filter((entry) => /^v\d+$/i.test(entry));
+  if (versions.length === 0) return null;
+  versions.sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)));
+  return versions[0];
+}
+
+function resolveLatestPluginDocVersion() {
+  const pluginDocsDir = fileURLToPath(
+    new URL("./content/docs/plugin-development", import.meta.url),
+  );
+  const metaPath = path.join(pluginDocsDir, "meta.json");
+
+  if (existsSync(metaPath)) {
+    try {
+      const meta = JSON.parse(readFileSync(metaPath, "utf8"));
+      if (Array.isArray(meta.pages)) {
+        const fromMeta = pickHighestVersion(meta.pages);
+        if (fromMeta) return fromMeta;
+      }
+    } catch {
+      // Fallback to directory scan if meta.json is unavailable or malformed
+    }
+  }
+
+  if (existsSync(pluginDocsDir)) {
+    const dirNames = readdirSync(pluginDocsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    const fromDirs = pickHighestVersion(dirNames);
+    if (fromDirs) return fromDirs;
+  }
+
+  return "v5";
+}
+
+const latestPluginDocVersion = resolveLatestPluginDocVersion();
 
 const baseRedirects = [
   {
@@ -15,8 +56,8 @@ const baseRedirects = [
   },
   {
     source: "/docs/plugin-development",
-    destination: "/docs/plugin-development/v4",
-    permanent: true,
+    destination: `/docs/plugin-development/${latestPluginDocVersion}`,
+    permanent: false,
   },
   {
     source: "/docs/plugin-v4",

@@ -56,7 +56,7 @@ export function getTopNavLinks(locale?: string | null): MainItemType[] {
     },
     {
       text: nav.pluginDev,
-      url: localizePath("/docs/plugin-development", resolved),
+      url: localizePath("/docs/plugin-development/v5", resolved),
       active: "nested-url",
     },
     {

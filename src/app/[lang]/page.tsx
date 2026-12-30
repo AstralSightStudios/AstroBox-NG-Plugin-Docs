@@ -90,7 +90,7 @@ export default async function HomePage({
 
   const featuredPosts = getFeaturedBlogItems(
     blogSource.getPages(locale).map(toBlogListItem),
-    ["2p2p5", "2p1", "2p0"].map((slug) => localizePath(`/blog/${slug}`, locale)),
+    ["2p3", "2p2p5", "2p1"].map((slug) => localizePath(`/blog/${slug}`, locale)),
   );
 
   return (

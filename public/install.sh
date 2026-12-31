@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# AstroBox NG 2.2.6 installer for Linux & macOS
+# AstroBox NG 2.3.0 installer for Linux & macOS
 
 set -euo pipefail
 
 REPO="AstralSightStudios/AstroBox-NG"
-VERSION="2.2.6"
+VERSION="2.3.0"
 RELEASE_URL="https://github.com/${REPO}/releases/download/v${VERSION}"
 
 AUTO_YES=false
@@ -75,7 +75,11 @@ esac
         ;;
 
     Darwin)
-        PKG="AstroBox-${VERSION}-macos-${ARCH}.dmg"
+        if [[ "${ARCH}" == "arm64" ]]; then
+            PKG="AstroBox_${VERSION}_aarch64.dmg"
+        else
+            PKG="AstroBox_${VERSION}_x86.dmg"
+        fi
         ;;
 
     *)

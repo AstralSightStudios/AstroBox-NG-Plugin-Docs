@@ -1,7 +1,7 @@
 {
-  "version": "2.2.6",
-  "time": "Tue, 10 Nov 2026 18:24:18 GMT",
+  "version": "2.3.0",
+  "time": "Thu, 31 Dec 2026 06:58:49 GMT",
   "url": "https://abox.run/#quick-start",
-  "changelog": "1. 改善了探索页的浏览体验\n2. 在插件API Level 4中新增了WebSocket接口，并提供了原始Mass数据发送和Queue操控功能\n3. 修复了iOS/iPad OS上插件无法使用应用内浏览器的问题\n4. 修复了插件Queue接口可能导致崩溃的问题 (https://github.com/AstralSightStudios/AstroBox-NG-Module-PluginSystem/pull/1 by @OctopusCat101)\n5. 继续优化了移动端设备连接的流程体验\n\n也包含此前已通过热更新下发到2.2.5的功能：\n1. 改善了插件页的浏览体验\n2. 新增了探索页快捷操作按钮自定义",
-  "changelogHtml": "<ol><li>改善了探索页的浏览体验</li><li>在插件API Level 4中新增了WebSocket接口，并提供了原始Mass数据发送和Queue操控功能</li><li>修复了iOS/iPad OS上插件无法使用应用内浏览器的问题</li><li>修复了插件Queue接口可能导致崩溃的问题 (<a href=\"https://github.com/AstralSightStudios/AstroBox-NG-Module-PluginSystem/pull/1\">https://github.com/AstralSightStudios/AstroBox-NG-Module-PluginSystem/pull/1</a> by @OctopusCat101)</li><li>继续优化了移动端设备连接的流程体验</li></ol><p>也包含此前已通过热更新下发到2.2.5的功能：</p><ol><li>改善了插件页的浏览体验</li><li>新增了探索页快捷操作按钮自定义</li></ol>"
+  "changelog": "欢迎各位更新到 AstroBox 2.3 版本！在本次新版本中，我们将带来全新社区内容形式、内置 CreatorConsole、资源加密 V2、Web 技术栈插件 API Level 5 与全球化升级等内容，详细的更新日志可在探索页或文档站查看。",
+  "changelogHtml": "<strong>欢迎各位更新到 AstroBox 2.3 版本！</strong>在本次新版本中，我们将带来全新社区内容形式、内置 CreatorConsole、资源加密 V2、Web 技术栈插件 API Level 5 与全球化升级等内容，详细的更新日志可在探索页或文档站查看。"
 }

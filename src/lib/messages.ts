@@ -111,7 +111,7 @@ const messagesZh = {
     accessCodeLabel: "网盘提取码",
     downloadLinkLabel: "下载链接",
     linkNotProvided: "暂未提供下载链接",
-    comingSoon: "敬请期待",
+    comingSoon: "后续更新",
     noDownloads: "暂无可下载内容",
     thirdPartyDisclaimer:
       "我们在添加该链接时已进行基本安全核验，但无法持续保证第三方页面后续的内容、隐私政策或安全性。是否继续访问，请您自行判断。",
@@ -346,7 +346,7 @@ const messagesEn: typeof messagesZh = {
     accessCodeLabel: "Access Code",
     downloadLinkLabel: "Download Link",
     linkNotProvided: "Download link not available yet",
-    comingSoon: "Coming soon",
+    comingSoon: "Available in a later update",
     noDownloads: "No downloads available",
     thirdPartyDisclaimer:
       "We performed basic safety checks when adding this link, but cannot continuously guarantee the content, privacy policy, or security of third-party sites. Please proceed at your own discretion.",

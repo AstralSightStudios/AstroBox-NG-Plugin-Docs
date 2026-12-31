@@ -8,24 +8,25 @@
         {
           "icon": "WinIcon",
           "name": "WINDOWS 10 20H2+",
-          "version": "V2.2.6",
+          "version": "V2.3.0",
           "hasDownload": true,
           "sources": [
-            {
-              "name": "iCloud",
-              "downloads": [
-                {
-                  "label": "Windows (x64)",
-                  "href": "https://www.icloud.com/iclouddrive/0a7W93waq6jn-jHXIMN_4Q-tQ#AstroBox%5F2.2.6%5Fx64%5Fzh-CN"
-                }
-              ]
-            },
             {
               "name": "GitHub Releases",
               "downloads": [
                 {
                   "label": "Windows",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox_2.2.6_x64_zh-CN.msi"
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox_2.3.0_x64_zh-CN.msi"
+                }
+              ]
+            },
+            {
+              "name": "iCloud",
+              "downloads": [
+                {
+                  "label": "Windows (x64)",
+                  "href": "",
+                  "disabled": true
                 }
               ]
             }
@@ -36,7 +37,7 @@
         {
           "icon": "MacIcon",
           "name": "MACOS SONOMA (14)+",
-          "version": "V2.2.6",
+          "version": "V2.3.0",
           "hasDownload": true,
           "sources": [
             {
@@ -48,11 +49,11 @@
               "downloads": [
                 {
                   "label": "MacOS（arm64）",
-                  "href": "https://www.icloud.com/iclouddrive/00ajPESdfWu-xh9OQ3CAXYNDg#AstroBox-2.2.6-macos-arm64"
+                  "href": "https://www.icloud.com/iclouddrive/044CNYpFJutsDM7T_NjmGcvOA#AstroBox%5F2.3.0%5Faarch64"
                 },
                 {
                   "label": "MacOS（x86_64）",
-                  "href": "https://www.icloud.com/iclouddrive/028X9JNrzXDcqQQHhZvr-UFEw#AstroBox-2.2.6-macos-x86%5F64"
+                  "href": "https://www.icloud.com/iclouddrive/090xaGZ4jVPmU_Mi8taSWhWdQ#AstroBox%5F2.3.0%5Fx86"
                 }
               ]
             },
@@ -61,11 +62,11 @@
               "downloads": [
                 {
                   "label": "MacOS（arm64）",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox-2.2.6-macos-arm64.dmg"
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox_2.3.0_aarch64.dmg"
                 },
                 {
                   "label": "MacOS（x86_64）",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox-2.2.6-macos-x86_64.dmg"
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox_2.3.0_x86.dmg"
                 }
               ]
             }
@@ -76,7 +77,7 @@
         {
           "icon": "LinuxIcon",
           "name": "DEBIAN/REDHAT/ARCH",
-          "version": "V2.2.6",
+          "version": "V2.3.0",
           "hasDownload": true,
           "sources": [
             {
@@ -88,15 +89,18 @@
               "downloads": [
                 {
                   "label": "Debian (.deb)",
-                  "href": "https://www.icloud.com/iclouddrive/0e6m4XCCv7J9CyOisy2sr-lZw#AstroBox-2.2.6%5Famd64"
+                  "href": "",
+                  "disabled": true
                 },
                 {
                   "label": "RedHat (.rpm)",
-                  "href": "https://www.icloud.com/iclouddrive/0dbTMvqc979iQCGc3Nx1zVMRg#AstroBox-2.2.6%5Fx86%5F64"
+                  "href": "",
+                  "disabled": true
                 },
                 {
                   "label": "Arch (.pkg.tar)",
-                  "href": "https://www.icloud.com/iclouddrive/0d1c0i4JbFBG0vGjMwhvUgTig#AstroBox-2.2.6-1%5Fx86%5F64.pkg.tar"
+                  "href": "",
+                  "disabled": true
                 }
               ]
             },
@@ -105,15 +109,18 @@
               "downloads": [
                 {
                   "label": "Debian (.deb)",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox-2.2.6_amd64.deb"
+                  "href": "",
+                  "disabled": true
                 },
                 {
                   "label": "RedHat (.rpm)",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox-2.2.6_x86_64.rpm"
+                  "href": "",
+                  "disabled": true
                 },
                 {
                   "label": "Arch (.pkg.tar.zst)",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox-2.2.6-1_x86_64.pkg.tar.zst"
+                  "href": "",
+                  "disabled": true
                 }
               ]
             }
@@ -124,7 +131,7 @@
         {
           "icon": "AndroidIcon",
           "name": "Android 10+",
-          "version": "V2.2.6",
+          "version": "V2.3.0",
           "hasDownload": true,
           "sources": [
             {
@@ -132,11 +139,12 @@
               "downloads": [
                 {
                   "label": "Android（标准版）",
-                  "href": "https://www.icloud.com/iclouddrive/04eyiVs3RD3NTbNsRw377H4lw#AstroBox-2.2.6-android-arm64-main_2"
+                  "href": "https://www.icloud.com/iclouddrive/073a-cT5aaFSq3ZlViFPajV7w#AstroBox%5F2.3.0%5FGooglePlay"
                 },
                 {
                   "label": "Android（带 Webview 版本，标准版闪退可用）",
-                  "href": "https://www.icloud.com/iclouddrive/047_6XflsN1iO5v6IhaKzsvbw#AstroBox-2.2.6-android-arm64-builtin-webview_2"
+                  "href": "",
+                  "disabled": true
                 }
               ]
             },
@@ -145,11 +153,12 @@
               "downloads": [
                 {
                   "label": "Android（标准版）",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox-2.2.6-android-arm64-main.apk"
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox_2.3.0_GooglePlay.apk"
                 },
                 {
                   "label": "Android（带 Webview 版本，标准版闪退可用）",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox-2.2.6-android-arm64-builtin-webview.apk"
+                  "href": "",
+                  "disabled": true
                 }
               ]
             }
@@ -160,7 +169,7 @@
         {
           "icon": "IosIcon",
           "name": "IOS/IPADOS 26.1+",
-          "version": "V2.2.6",
+          "version": "V2.3.0",
           "hasDownload": true,
           "sources": [
             {
@@ -177,7 +186,8 @@
               "downloads": [
                 {
                   "label": "iOS / iPadOS（IPA）",
-                  "href": "https://www.icloud.com/iclouddrive/0acFGnVeRxCYse8q2IXDgL1cg#AstroBox%5F2.2.6"
+                  "href": "",
+                  "disabled": true
                 }
               ]
             },
@@ -186,7 +196,8 @@
               "downloads": [
                 {
                   "label": "iOS / iPadOS（IPA）",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.2.6/AstroBox_2.2.6.ipa"
+                  "href": "",
+                  "disabled": true
                 }
               ]
             }

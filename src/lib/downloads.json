@@ -108,18 +108,15 @@
               "downloads": [
                 {
                   "label": "Debian (.deb)",
-                  "href": "",
-                  "disabled": true
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox-2.3.0_amd64.deb"
                 },
                 {
                   "label": "RedHat (.rpm)",
-                  "href": "",
-                  "disabled": true
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox-2.3.0_x86_64.rpm"
                 },
                 {
                   "label": "Arch (.pkg.tar.zst)",
-                  "href": "",
-                  "disabled": true
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox-2.3.0-1_x86_64.pkg.tar.zst"
                 }
               ]
             }

@@ -88,18 +88,15 @@
               "downloads": [
                 {
                   "label": "Debian (.deb)",
-                  "href": "",
-                  "disabled": true
+                  "href": "https://www.icloud.com/iclouddrive/0f53-nV2qmpOvmlmt4kbJlFog#AstroBox-2.3.0%5Famd64"
                 },
                 {
                   "label": "RedHat (.rpm)",
-                  "href": "",
-                  "disabled": true
+                  "href": "https://www.icloud.com/iclouddrive/03cchAb0Lw2GJ850jdig_mnuA#AstroBox-2.3.0%5Fx86%5F64"
                 },
                 {
                   "label": "Arch (.pkg.tar)",
-                  "href": "",
-                  "disabled": true
+                  "href": "https://www.icloud.com/iclouddrive/06agbPwL397sq2hzHyJBD2ZNg#AstroBox-2.3.0-1%5Fx86%5F64.pkg.tar"
                 }
               ]
             },

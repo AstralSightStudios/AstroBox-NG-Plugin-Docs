@@ -132,11 +132,11 @@
               "downloads": [
                 {
                   "label": "Android（标准版）",
-                  "href": "https://www.icloud.com/iclouddrive/073a-cT5aaFSq3ZlViFPajV7w#AstroBox%5F2.3.0%5FGooglePlay"
+                  "href": "https://www.icloud.com/iclouddrive/06f-rYdsQwHZCucJoGzXzxSsA#AstroBox%5F2.3.1"
                 },
                 {
                   "label": "Android（带 Webview 版本，标准版闪退可用）",
-                  "href": "https://www.icloud.com/iclouddrive/075Wm_uSGcuHi-kmTG-a_NKBA#AstroBox%5F2.3.0%5FWebviewBuiltIn"
+                  "href": "https://www.icloud.com/iclouddrive/06cVd7YdRhc_za3v5R0KroEQg#AstroBox%5F2.3.1%5Fwebview%5Fbuiltin"
                 }
               ]
             },
@@ -145,11 +145,11 @@
               "downloads": [
                 {
                   "label": "Android（标准版）",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox_2.3.0_GooglePlay.apk"
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox_2.3.1.apk"
                 },
                 {
                   "label": "Android（带 Webview 版本，标准版闪退可用）",
-                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox_2.3.0_WebviewBuiltIn.apk"
+                  "href": "https://github.com/AstralSightStudios/AstroBox-NG/releases/download/v2.3.0/AstroBox_2.3.1_webview_builtin.apk"
                 }
               ]
             }

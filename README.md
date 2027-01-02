@@ -4,6 +4,8 @@ AstroBox 官方文档站，基于 **Next.js 16 + Fumadocs** 构建。
 
 在线地址：<https://docs.astrobox.online>
 
+推送至 `fumadocs-dev` 分支后会自动触发部署。
+
 ## 仓库架构
 
 本项目采用 **双仓库** 架构：

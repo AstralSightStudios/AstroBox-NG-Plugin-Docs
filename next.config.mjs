@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMDX } from "fumadocs-mdx/next";
 
+// Redeploy trigger
 const withMDX = createMDX();
 
 function pickHighestVersion(candidates) {
